@@ -13,6 +13,41 @@ export default function Home() {
   const [projectFilter, setProjectFilter] = useState('all');
   const [expanded, setExpanded] = useState(() => new Set()); // ids of cards that are rolled down
   const [detailsId, setDetailsId] = useState(null);
+  const [hiddenLanes, setHiddenLanes] = useState(() => new Set()); // lanes the user switched off
+
+  // Restore the filter choices from the last visit (read after mount to match the server render)
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('kanban-hidden-lanes') || '[]');
+      if (Array.isArray(saved)) setHiddenLanes(new Set(saved));
+      const savedProject = window.localStorage.getItem('kanban-project-filter');
+      if (savedProject) setProjectFilter(savedProject);
+    } catch (e) { /* storage unavailable: use the defaults */ }
+  }, []);
+
+  const chooseProject = value => {
+    setProjectFilter(value);
+    try {
+      window.localStorage.setItem('kanban-project-filter', value);
+    } catch (e) { /* ignore */ }
+  };
+
+  // Functional update so rapid successive toggles never overwrite each other
+  const updateHiddenLanes = change =>
+    setHiddenLanes(prev => {
+      const next = change(prev);
+      try {
+        window.localStorage.setItem('kanban-hidden-lanes', JSON.stringify([...next]));
+      } catch (e) { /* ignore */ }
+      return next;
+    });
+  const toggleLane = key =>
+    updateHiddenLanes(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const toggleCard = id =>
     setExpanded(prev => {
@@ -57,6 +92,12 @@ export default function Home() {
 
   const live = useLiveUpdates(() => load(true));
 
+  // A remembered project may have been deleted since: fall back to "All projects"
+  useEffect(() => {
+    if (loading || projectFilter === 'all' || projectFilter === 'none') return;
+    if (!projects.some(p => String(p.id) === projectFilter)) chooseProject('all');
+  }, [loading, projects, projectFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const LANES = [
     { key: 'needs-feedback', label: 'Needs Feedback' },
     { key: 'backlog', label: 'Backlog' },
@@ -76,6 +117,9 @@ export default function Home() {
       : projectFilter === 'none' ? !card.projectId
       : card.projectId === Number(projectFilter)
   );
+  const shownLanes = LANES.filter(lane => !hiddenLanes.has(lane.key));
+
+  const laneTotal = key => visibleCards.filter(c => laneOf(c) === key).length;
 
   if (loading) return <div className="loading">Loading...</div>;
   if (error) return <div className="error">{error}</div>;
@@ -113,7 +157,7 @@ export default function Home() {
             <select
               id="project-filter"
               value={projectFilter}
-              onChange={e => setProjectFilter(e.target.value)}
+              onChange={e => chooseProject(e.target.value)}
             >
               <option value="all">All projects</option>
               <option value="none">No project</option>
@@ -123,8 +167,36 @@ export default function Home() {
             </select>
             <span className="filter-count">{visibleCards.length} cards</span>
           </div>
-          <div className="swimlanes" ref={boardRef}>
+          <div className="lane-toggles" role="group" aria-label="Visible lanes">
+            <span className="lane-toggles-label">Lanes:</span>
             {LANES.map(lane => {
+              const on = !hiddenLanes.has(lane.key);
+              return (
+                <button
+                  key={lane.key}
+                  type="button"
+                  className={`lane-chip lane-chip-${lane.key} ${on ? 'on' : 'off'}`}
+                  aria-pressed={on}
+                  onClick={() => toggleLane(lane.key)}
+                  title={on ? `Hide ${lane.label}` : `Show ${lane.label}`}
+                >
+                  <span className="chip-check" aria-hidden="true">{on ? '\u2713' : ''}</span>
+                  {lane.label}
+                  <span className="chip-count">{laneTotal(lane.key)}</span>
+                </button>
+              );
+            })}
+            {hiddenLanes.size > 0 && (
+              <button type="button" className="lane-reset" onClick={() => updateHiddenLanes(() => new Set())}>
+                Show all
+              </button>
+            )}
+          </div>
+          <div className="swimlanes" ref={boardRef} style={{ '--lane-count': Math.max(shownLanes.length, 1) }}>
+            {shownLanes.length === 0 && (
+              <p className="no-lanes">All lanes are hidden. Pick a lane above to show it.</p>
+            )}
+            {shownLanes.map(lane => {
               const laneCards = visibleCards.filter(c => laneOf(c) === lane.key);
               return (
                 <div key={lane.key} className={`lane lane-${lane.key}`} data-lane={lane.key}>
@@ -278,9 +350,97 @@ export default function Home() {
           font-size: 14px;
         }
 
+        .lane-toggles {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 16px;
+        }
+
+        .lane-toggles-label {
+          color: #666;
+          font-size: 14px;
+        }
+
+        .lane-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 4px 10px;
+          border: 1px solid #ccc;
+          border-radius: 16px;
+          background: white;
+          color: #888;
+          font: inherit;
+          font-size: 13px;
+          cursor: pointer;
+          transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        .lane-chip:hover {
+          border-color: #999;
+        }
+
+        .lane-chip:focus-visible {
+          outline: 2px solid #2196f3;
+          outline-offset: 2px;
+        }
+
+        .lane-chip.on {
+          color: #333;
+          font-weight: 600;
+        }
+
+        .lane-chip-needs-feedback.on { background: #fce4ec; border-color: #d81b60; }
+        .lane-chip-backlog.on { background: #e3f2fd; border-color: #1976d2; }
+        .lane-chip-todo.on { background: #fff3e0; border-color: #ef6c00; }
+        .lane-chip-in-progress.on { background: #fff8e1; border-color: #ff8f00; }
+        .lane-chip-done.on { background: #e8f5e9; border-color: #388e3c; }
+        .lane-chip-cancel.on { background: #eeeeee; border-color: #9e9e9e; }
+
+        .chip-check {
+          display: inline-block;
+          width: 12px;
+          text-align: center;
+          font-size: 11px;
+        }
+
+        .chip-count {
+          background: rgba(0, 0, 0, 0.08);
+          border-radius: 10px;
+          padding: 0 6px;
+          font-size: 11px;
+          line-height: 18px;
+        }
+
+        .lane-reset {
+          padding: 4px 8px;
+          border: 0;
+          background: none;
+          color: #2196f3;
+          font: inherit;
+          font-size: 13px;
+          cursor: pointer;
+        }
+
+        .lane-reset:hover {
+          text-decoration: underline;
+        }
+
+        .no-lanes {
+          grid-column: 1 / -1;
+          margin: 0;
+          padding: 24px;
+          color: #888;
+          text-align: center;
+          background: #f5f5f5;
+          border-radius: 8px;
+        }
+
         .swimlanes {
           display: grid;
-          grid-template-columns: repeat(6, minmax(220px, 1fr));
+          grid-template-columns: repeat(var(--lane-count, 6), minmax(220px, 1fr));
           gap: 12px;
           overflow-x: auto;
           align-items: start;
@@ -536,7 +696,7 @@ export default function Home() {
           }
           
           .swimlanes {
-            grid-template-columns: repeat(6, 240px);
+            grid-template-columns: repeat(var(--lane-count, 6), 240px);
           }
         }
       `}</style>
