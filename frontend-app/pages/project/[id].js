@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Layout from '../_layout';
+import useLiveUpdates from '../../components/useLiveUpdates';
 
 export default function ProjectDetail() {
   const router = useRouter();
@@ -10,31 +11,35 @@ export default function ProjectDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    if (id) {
-      const fetchProject = async () => {
-        try {
-          const res = await fetch(`http://localhost:8080/api/projects/${id}`);
-          if (!res.ok) throw new Error('Failed to fetch project');
-          const data = await res.json();
-          setProject(data);
-          setLoading(false);
-        } catch (err) {
-          setError(err.message);
-          setLoading(false);
-        }
-      };
-
-      fetchProject();
+  const fetchProject = useCallback(async (isRefresh = false) => {
+    if (!id) return;
+    try {
+      const res = await fetch(`http://localhost:8080/api/projects/${id}`);
+      if (res.status === 404 && isRefresh) {
+        setError('This project has been deleted.');
+        return;
+      }
+      if (!res.ok) throw new Error('Failed to fetch project');
+      setProject(await res.json());
+    } catch (err) {
+      if (!isRefresh) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [id]);
+
+  useEffect(() => {
+    fetchProject();
+  }, [fetchProject]);
+
+  const live = useLiveUpdates(() => fetchProject(true));
 
   if (loading) return <div className="loading">Loading...</div>;
   if (error) return <div className="error">{error}</div>;
   if (!project) return <div className="error">Project not found</div>;
 
   return (
-    <Layout>
+    <Layout live={live}>
       <div className="container">
         <Head>
           <title>{project.name} - Agent Kanban</title>

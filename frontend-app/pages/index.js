@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import Layout from './_layout';
+import useLiveUpdates from '../components/useLiveUpdates';
 
 export default function Home() {
   const [cards, setCards] = useState([]);
@@ -9,28 +10,29 @@ export default function Home() {
   const [error, setError] = useState(null);
   const [projectFilter, setProjectFilter] = useState('all');
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        // Fetch cards from backend
-        const cardsRes = await fetch('http://localhost:8080/api/cards');
-        const cardsData = await cardsRes.json();
-        setCards(cardsData);
-        
-        // Fetch projects from backend  
-        const projectsRes = await fetch('http://localhost:8080/api/projects');
-        const projectsData = await projectsRes.json();
-        setProjects(projectsData);
-        
-        setLoading(false);
-      } catch (err) {
-        setError('Failed to load data');
-        setLoading(false);
-      }
-    };
-
-    fetchData();
+  const load = useCallback(async (isRefresh = false) => {
+    try {
+      const [cardsRes, projectsRes] = await Promise.all([
+        fetch('http://localhost:8080/api/cards'),
+        fetch('http://localhost:8080/api/projects'),
+      ]);
+      if (!cardsRes.ok || !projectsRes.ok) throw new Error('bad response');
+      setCards(await cardsRes.json());
+      setProjects(await projectsRes.json());
+      setError(null);
+    } catch (err) {
+      // A failed background refresh keeps showing the last good data
+      if (!isRefresh) setError('Failed to load data');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const live = useLiveUpdates(() => load(true));
 
   const LANES = [
     { key: 'backlog', label: 'Backlog' },
@@ -55,7 +57,7 @@ export default function Home() {
   if (error) return <div className="error">{error}</div>;
 
   return (
-    <Layout>
+    <Layout live={live}>
       <div className="container">
         <Head>
           <title>Agent Kanban System</title>

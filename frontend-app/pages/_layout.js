@@ -1,13 +1,19 @@
 import React from 'react';
 import Link from 'next/link';
 
-export default function Layout({ children }) {
+export default function Layout({ children, live }) {
   return (
     <div className="app-container">
       <header className="header">
         <nav className="navigation">
           <Link href="/">Dashboard</Link>
           <Link href="/projects">Projects</Link>
+          {live !== undefined && (
+            <span className={`live ${live ? 'on' : 'off'}`} title={live ? 'Receiving live updates' : 'Reconnecting...'}>
+              <span className="dot" />
+              {live ? 'Live' : 'Reconnecting'}
+            </span>
+          )}
         </nav>
       </header>
       
@@ -49,6 +55,31 @@ export default function Layout({ children }) {
           transition: background 0.3s;
         }
         
+        .live {
+          margin-left: auto;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
+          color: #bbb;
+        }
+
+        .dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: #9e9e9e;
+        }
+
+        .live.on .dot {
+          background: #4caf50;
+          box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.25);
+        }
+
+        .live.off .dot {
+          background: #ff9800;
+        }
+
         .navigation a:hover {
           background: rgba(255,255,255,0.1);
         }

@@ -43,6 +43,10 @@ Tips:
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it. `KANBAN_URL` changes the API address.
 - On "Cannot reach the Kanban API", run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root).
 
+## Live updates
+
+You don't need to do anything for the web UI to stay current: every successful write (from the UI, the agent endpoints or the scripts) is broadcast on `GET /api/events`, and open pages refresh within a fraction of a second. The header shows a green "Live" badge while connected and "Reconnecting" if the backend is unreachable; pages refetch automatically once the connection returns.
+
 ## Data model
 
 A **card** has these fields (JSON, camelCase):
@@ -133,6 +137,7 @@ Returns `{"id": 77, "author": "agent-name", "content": "...", "createdAt": "..."
 | `GET /api/agent/projects/{projectId}/categories` | `[{ "category": "backend", "cardCount": 2, "cards": [...] }, ...]`, alphabetical, uncategorised (`"category": null`) last. Also at `GET /api/projects/{projectId}/categories` |
 | `GET /api/projects` | All projects |
 | `GET /api/agent/operations` | A text summary of the agent operations |
+| `GET /api/events` | Server-Sent Events stream: emits a `change` event (`{"method":"POST","path":"/api/cards"}`) after every successful write, plus a `hello` event on connect and a keep-alive comment every 20 s |
 
 ### Delete
 ```http

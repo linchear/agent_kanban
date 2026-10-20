@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Layout from '../../../_layout';
+import useLiveUpdates from '../../../../components/useLiveUpdates';
 
 const API = 'http://localhost:8080/api';
 
@@ -14,25 +15,32 @@ export default function CommentDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
+  const load = useCallback(async (isRefresh = false) => {
     if (!id || !commentId) return;
-    const load = async () => {
-      try {
-        const [commentRes, cardRes] = await Promise.all([
-          fetch(`${API}/cards/${id}/comments/${commentId}`),
-          fetch(`${API}/cards/${id}`),
-        ]);
-        if (!commentRes.ok) throw new Error('Comment not found');
-        setComment(await commentRes.json());
-        if (cardRes.ok) setCard(await cardRes.json());
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
+    try {
+      const [commentRes, cardRes] = await Promise.all([
+        fetch(`${API}/cards/${id}/comments/${commentId}`),
+        fetch(`${API}/cards/${id}`),
+      ]);
+      if (!commentRes.ok) {
+        if (isRefresh) setError('This comment has been deleted.');
+        else throw new Error('Comment not found');
+        return;
       }
-    };
-    load();
+      setComment(await commentRes.json());
+      if (cardRes.ok) setCard(await cardRes.json());
+    } catch (err) {
+      if (!isRefresh) setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, [id, commentId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const live = useLiveUpdates(() => load(true));
 
   if (loading) return <div className="loading">Loading...</div>;
   if (error) return <div className="error">{error}</div>;
@@ -44,7 +52,7 @@ export default function CommentDetail() {
   const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
 
   return (
-    <Layout>
+    <Layout live={live}>
       <div className="container">
         <Head>
           <title>Comment by {comment.author} - Agent Kanban</title>

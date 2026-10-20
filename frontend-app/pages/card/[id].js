@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Layout from '../_layout';
 import ConfirmModal from '../../components/ConfirmModal';
+import useLiveUpdates from '../../components/useLiveUpdates';
 
 const API = 'http://localhost:8080/api';
 const STATUSES = ['backlog', 'todo', 'in-progress', 'done', 'cancel'];
@@ -30,27 +31,34 @@ export default function CardDetail() {
     } catch (e) { /* storage unavailable */ }
   }, []);
 
-  useEffect(() => {
+  const load = useCallback(async (isRefresh = false) => {
     if (!id) return;
-    const load = async () => {
-      try {
-        const [cardRes, projectsRes, allRes] = await Promise.all([
-          fetch(`${API}/cards/${id}`),
-          fetch(`${API}/projects`),
-          fetch(`${API}/cards`),
-        ]);
-        if (!cardRes.ok) throw new Error('Failed to fetch card');
-        setCard(await cardRes.json());
-        if (projectsRes.ok) setProjects(await projectsRes.json());
-        if (allRes.ok) setAllCards(await allRes.json());
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
+    try {
+      const [cardRes, projectsRes, allRes] = await Promise.all([
+        fetch(`${API}/cards/${id}`),
+        fetch(`${API}/projects`),
+        fetch(`${API}/cards`),
+      ]);
+      if (cardRes.status === 404 && isRefresh) {
+        setError('This card has been deleted.');
+        return;
       }
-    };
-    load();
+      if (!cardRes.ok) throw new Error('Failed to fetch card');
+      setCard(await cardRes.json());
+      if (projectsRes.ok) setProjects(await projectsRes.json());
+      if (allRes.ok) setAllCards(await allRes.json());
+    } catch (err) {
+      if (!isRefresh) setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const live = useLiveUpdates(() => load(true));
 
   const startEdit = () => {
     setForm({
@@ -128,7 +136,7 @@ export default function CardDetail() {
   const projectName = projects.find(p => p.id === card.projectId)?.name;
 
   return (
-    <Layout>
+    <Layout live={live}>
       <div className="container">
         <Head>
           <title>{card.title || card.description} - Agent Kanban</title>

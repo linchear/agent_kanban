@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import Layout from './_layout';
+import useLiveUpdates from '../components/useLiveUpdates';
 import ConfirmModal from '../components/ConfirmModal';
 
 export default function Projects() {
@@ -15,22 +16,23 @@ export default function Projects() {
     description: ''
   });
 
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const res = await fetch('http://localhost:8080/api/projects');
-        if (!res.ok) throw new Error('Failed to fetch projects');
-        const data = await res.json();
-        setProjects(data);
-        setLoading(false);
-      } catch (err) {
-        setError(err.message);
-        setLoading(false);
-      }
-    };
-
-    fetchProjects();
+  const fetchProjects = useCallback(async (isRefresh = false) => {
+    try {
+      const res = await fetch('http://localhost:8080/api/projects');
+      if (!res.ok) throw new Error('Failed to fetch projects');
+      setProjects(await res.json());
+    } catch (err) {
+      if (!isRefresh) setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
+
+  const live = useLiveUpdates(() => fetchProjects(true));
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
@@ -118,7 +120,7 @@ export default function Projects() {
   if (error) return <div className="error">{error}</div>;
 
   return (
-    <Layout>
+    <Layout live={live}>
       <div className="container">
         <Head>
           <title>Projects - Agent Kanban</title>
