@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
+import CardDetailsModal from '../components/CardDetailsModal';
 
 export default function Home() {
   const [cards, setCards] = useState([]);
@@ -9,6 +10,17 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [projectFilter, setProjectFilter] = useState('all');
+  const [expanded, setExpanded] = useState(() => new Set()); // ids of cards that are rolled down
+  const [detailsId, setDetailsId] = useState(null);
+
+  const toggleCard = id =>
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const closeDetails = useCallback(() => setDetailsId(null), []);
 
   const load = useCallback(async (isRefresh = false) => {
     try {
@@ -113,29 +125,49 @@ export default function Home() {
                       <p className="lane-empty">No cards</p>
                     ) : (
                       laneCards.map(card => (
-                        <a key={card.id} href={`/card/${card.id}`} className="card">
-                          <h3>{titleOf(card)}</h3>
-                          {card.title && <p>{snippet(card.description)}</p>}
-                          <p className="owner">{card.owner}</p>
-                          {card.parentId && cardById(card.parentId) && (
-                            <span className="parent-tag" title="Parent card">
-                              &#8627; {titleOf(cardById(card.parentId))}
-                            </span>
-                          )}
-                          {childCount(card) > 0 && (
-                            <span className="children-tag">
-                              {childCount(card)} sub-task{childCount(card) > 1 ? 's' : ''}
-                            </span>
-                          )}
-                          {card.category && (
-                            <span className="category-tag">{card.category}</span>
-                          )}
-                          {card.projectId && (
-                            <span className="project-tag">
-                              {projects.find(p => p.id === card.projectId)?.name || 'Unknown'}
-                            </span>
-                          )}
-                        </a>
+                        <div key={card.id} className={`card ${expanded.has(card.id) ? 'open' : ''}`}>
+                          <button
+                            type="button"
+                            className="card-title"
+                            aria-expanded={expanded.has(card.id)}
+                            aria-controls={`card-body-${card.id}`}
+                            onClick={() => toggleCard(card.id)}
+                          >
+                            <span className="chevron" aria-hidden="true">&#9656;</span>
+                            <span className="title-text">{titleOf(card)}</span>
+                          </button>
+                          <div id={`card-body-${card.id}`} className="card-body">
+                            <div className="card-body-inner">
+                              {card.title && card.description && <p className="desc">{snippet(card.description)}</p>}
+                              <div className="tags">
+                                {card.parentId && cardById(card.parentId) && (
+                                  <span className="parent-tag" title="Parent card">
+                                    &#8627; {titleOf(cardById(card.parentId))}
+                                  </span>
+                                )}
+                                {childCount(card) > 0 && (
+                                  <span className="children-tag">
+                                    {childCount(card)} sub-task{childCount(card) > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                                {card.category && (
+                                  <span className="category-tag">{card.category}</span>
+                                )}
+                                {card.projectId && (
+                                  <span className="project-tag">
+                                    {projects.find(p => p.id === card.projectId)?.name || 'Unknown'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="card-foot">
+                                <span className="owner">{card.owner}</span>
+                                <button type="button" className="details-btn" onClick={() => setDetailsId(card.id)}>
+                                  Details
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       ))
                     )}
                   </div>
@@ -145,6 +177,13 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      <CardDetailsModal
+        card={detailsId !== null ? cardById(detailsId) : null}
+        cards={cards}
+        projects={projects}
+        onClose={closeDetails}
+      />
 
       <style jsx>{`
         .container {
@@ -292,6 +331,7 @@ export default function Home() {
         .owner {
           font-size: 12px;
           color: #888;
+          overflow-wrap: anywhere;
         }
 
         .project-tag {
@@ -308,22 +348,124 @@ export default function Home() {
           min-width: 0;
           overflow: hidden;
           overflow-wrap: anywhere;
-          text-decoration: none;
+          padding: 0; /* globals.css gives .card 20px padding */
           margin-bottom: 10px;
           border: 1px solid #ddd;
           border-radius: 8px;
-          padding: 12px;
           background: white;
           box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
-        
-        .card h3 {
-          margin: 0 0 10px 0;
-          color: #333;
+
+        .card.open {
+          border-color: #90caf9;
         }
-        
+
+        .card-title {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          width: 100%;
+          padding: 10px 12px;
+          border: 0;
+          background: none;
+          color: #333;
+          font: inherit;
+          font-weight: 600;
+          text-align: left;
+          cursor: pointer;
+        }
+
+        .card-title:hover {
+          background: #fafafa;
+        }
+
+        .card-title:focus-visible {
+          outline: 2px solid #2196f3;
+          outline-offset: -2px;
+        }
+
+        .chevron {
+          flex-shrink: 0;
+          color: #888;
+          transition: transform 0.25s ease;
+        }
+
+        .card.open .chevron {
+          transform: rotate(90deg);
+        }
+
+        .title-text {
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
+
+        /* Roll-down: animate the grid row from 0 to its natural height */
+        .card-body {
+          display: grid;
+          grid-template-rows: 0fr;
+          transition: grid-template-rows 0.25s ease;
+        }
+
+        .card.open .card-body {
+          grid-template-rows: 1fr;
+        }
+
+        .card-body-inner {
+          min-height: 0;
+          overflow: hidden;
+          padding: 0 12px;
+          visibility: hidden; /* keep collapsed content out of the tab order */
+          transition: visibility 0s linear 0.25s;
+        }
+
+        .card.open .card-body-inner {
+          padding-bottom: 12px;
+          visibility: visible;
+          transition-delay: 0s;
+        }
+
+        .tags {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          margin-top: 8px;
+        }
+
+        .tags .parent-tag, .tags .children-tag {
+          margin-bottom: 0;
+        }
+
+        .tags .category-tag {
+          margin-right: 0;
+        }
+
+        .card-foot {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-top: 10px;
+        }
+
+        .details-btn {
+          padding: 4px 12px;
+          border: 1px solid #2196f3;
+          border-radius: 4px;
+          background: white;
+          color: #2196f3;
+          font: inherit;
+          font-size: 12px;
+          cursor: pointer;
+        }
+
+        .details-btn:hover {
+          background: #2196f3;
+          color: white;
+        }
+
         .card p {
-          margin: 5px 0;
+          margin: 0;
           color: #666;
         }
         
