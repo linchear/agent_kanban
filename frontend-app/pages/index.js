@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
 import CardDetailsModal from '../components/CardDetailsModal';
+import useFlipAnimation from '../components/useFlipAnimation';
 
 export default function Home() {
   const [cards, setCards] = useState([]);
@@ -22,6 +23,13 @@ export default function Home() {
     });
   const closeDetails = useCallback(() => setDetailsId(null), []);
 
+  const boardRef = useRef(null);
+  const LANE_KEYS = ['backlog', 'todo', 'in-progress', 'done', 'cancel'];
+  const laneKeyOf = c => (LANE_KEYS.includes(c.status) ? c.status : 'backlog');
+  // Changes whenever a card moves lane, appears or disappears: this is what triggers the animation
+  const layoutKey = cards.map(c => `${c.id}:${laneKeyOf(c)}`).join('|') + `#${projectFilter}`;
+  const snapshotBoard = useFlipAnimation(boardRef, layoutKey);
+
   const load = useCallback(async (isRefresh = false) => {
     try {
       const [cardsRes, projectsRes] = await Promise.all([
@@ -29,8 +37,11 @@ export default function Home() {
         fetch('http://localhost:8080/api/projects'),
       ]);
       if (!cardsRes.ok || !projectsRes.ok) throw new Error('bad response');
-      setCards(await cardsRes.json());
-      setProjects(await projectsRes.json());
+      const newCards = await cardsRes.json();
+      const newProjects = await projectsRes.json();
+      if (isRefresh) snapshotBoard(); // remember where cards are so changes can be animated
+      setCards(newCards);
+      setProjects(newProjects);
       setError(null);
     } catch (err) {
       // A failed background refresh keeps showing the last good data
@@ -38,7 +49,7 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [snapshotBoard]);
 
   useEffect(() => {
     load();
@@ -111,11 +122,11 @@ export default function Home() {
             </select>
             <span className="filter-count">{visibleCards.length} cards</span>
           </div>
-          <div className="swimlanes">
+          <div className="swimlanes" ref={boardRef}>
             {LANES.map(lane => {
               const laneCards = visibleCards.filter(c => laneOf(c) === lane.key);
               return (
-                <div key={lane.key} className={`lane lane-${lane.key}`}>
+                <div key={lane.key} className={`lane lane-${lane.key}`} data-lane={lane.key}>
                   <div className="lane-header">
                     <span>{lane.label}</span>
                     <span className="lane-count">{laneCards.length}</span>
@@ -125,7 +136,12 @@ export default function Home() {
                       <p className="lane-empty">No cards</p>
                     ) : (
                       laneCards.map(card => (
-                        <div key={card.id} className={`card ${expanded.has(card.id) ? 'open' : ''}`}>
+                        <div
+                          key={card.id}
+                          className={`card ${expanded.has(card.id) ? 'open' : ''}`}
+                          data-flip-id={card.id}
+                          data-flip-group={lane.key}
+                        >
                           <button
                             type="button"
                             className="card-title"
@@ -354,6 +370,30 @@ export default function Home() {
           border-radius: 8px;
           background: white;
           box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .card.flash {
+          animation: cardFlash 1.4s ease-out;
+        }
+
+        @keyframes cardFlash {
+          0% {
+            background: #e3f2fd;
+            box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.55), 0 4px 12px rgba(0, 0, 0, 0.2);
+          }
+          100% {
+            background: white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .card.flash {
+            animation: none;
+          }
+          .card-body, .chevron {
+            transition: none;
+          }
         }
 
         .card.open {
