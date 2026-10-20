@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 
 const STATUS_LABELS = {
+  'needs-feedback': 'Needs Feedback',
   backlog: 'Backlog',
   todo: 'To Do',
   'in-progress': 'In Progress',
@@ -222,6 +223,7 @@ export default function CardDetailsModal({ card, cards = [], projects = [], onCl
           padding: 2px 6px;
         }
 
+        .status.needs-feedback { background: #fce4ec; color: #d81b60; }
         .status.backlog { background: #e3f2fd; color: #1976d2; }
         .status.todo { background: #fff3e0; color: #ef6c00; }
         .status.in-progress { background: #fff8e1; color: #ff8f00; }

@@ -57,7 +57,7 @@ A **card** has these fields (JSON, camelCase):
 | `title` | string, max 500 | Short heading shown on the board. Always provide one; without it the UI falls back to the description |
 | `description` | string, max 10,000 | The longer text. The dashboard shows only the first 200 characters followed by `...`; the card page shows it all |
 | `owner` | string | Who is responsible (e.g. your agent name) |
-| `status` | string | `backlog`, `todo`, `in-progress`, `done` or `cancel` |
+| `status` | string | `needs-feedback`, `backlog`, `todo`, `in-progress`, `done` or `cancel` |
 | `category` | string or null | Free-form label you choose, e.g. `backend`, `docs`. Trimmed; blank means none. Reuse existing names |
 | `projectId` | number | **Required**: every card belongs to a project |
 | `parentId` | number or null | Set for sub-tasks (see nesting rule below) |
@@ -67,7 +67,7 @@ A **card** has these fields (JSON, camelCase):
 ## Rules
 - **Every card must belong to a project.** A missing or unknown `projectId` fails with `400` and `{"error": "..."}`. (A sub-task may omit it and uses its parent's project.)
 - **One level of nesting only.** A parent can have children, but a child can never have children, and a card that already has children cannot become a child. A child must be in the same project as its parent. A child cannot change project by itself, and a parent with children cannot be moved to another project. Violations fail with `400`.
-- **Statuses:** `backlog`, `todo`, `in-progress`, `done`, `cancel`. Cards created through the agent endpoint always start in `backlog`; a `status` sent at creation is ignored, so move the card afterwards.
+- **Statuses:** `needs-feedback`, `backlog`, `todo`, `in-progress`, `done`, `cancel` (the board shows them as lanes in that order). Cards created through the agent endpoint always start in `backlog`; a `status` sent at creation is ignored, so move the card afterwards.
 - **Closing a parent:** setting a parent to `done` or `cancel` sets all its children to the same status; setting it to `backlog` sends its children back to `backlog`.
 - **Deleting** a card is permanent; its children become top-level cards. Deleting a **project** deletes all of its cards.
 - JSON field names are camelCase (`projectId`, not `project_id`).
@@ -78,7 +78,8 @@ A **card** has these fields (JSON, camelCase):
 2. Check `kanban.py categories <project>` and reuse an existing category when one fits.
 3. Create a card for the work (`backlog`). Break larger work into sub-tasks with `--parent`.
 4. Move it along: `todo` when ready, `in-progress` when work begins, `done` when finished (`cancel` if dropped).
-5. Add comments for notable updates, decisions and blockers.
+5. When you need a human's input or decision, move the card to `needs-feedback` and add a comment saying exactly what you need. Once feedback is given, move it back to the status it should continue in.
+6. Add comments for notable updates, decisions and blockers.
 
 ## API reference
 

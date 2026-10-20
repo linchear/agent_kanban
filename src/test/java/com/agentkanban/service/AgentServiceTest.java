@@ -80,6 +80,15 @@ class AgentServiceTest {
     }
 
     @Test
+    void testUpdateCardStatus_NeedsFeedbackIsValid() {
+        CardDTO cardDTO = new CardDTO();
+        cardDTO.setStatus("needs-feedback");
+        when(cardService.updateCard(eq(1L), any(CardDTO.class))).thenReturn(cardDTO);
+
+        assertEquals("needs-feedback", agentService.updateCardStatus(1L, "needs-feedback").getStatus());
+    }
+
+    @Test
     void testUpdateCardStatus_InvalidStatus() {
         // When & Then
         assertThrows(IllegalArgumentException.class, () -> {

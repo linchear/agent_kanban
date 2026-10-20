@@ -76,7 +76,7 @@ public class AgentService {
      */
     public CardDTO updateCardStatus(Long cardId, String status) {
         // Verify status is valid
-        String[] validStatuses = {"backlog", "todo", "in-progress", "done", "cancel"};
+        String[] validStatuses = {"needs-feedback", "backlog", "todo", "in-progress", "done", "cancel"};
         boolean isValid = false;
         for (String validStatus : validStatuses) {
             if (validStatus.equals(status)) {

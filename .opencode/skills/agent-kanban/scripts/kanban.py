@@ -16,7 +16,7 @@ import urllib.request
 
 BASE = os.environ.get("KANBAN_URL", "http://localhost:8080").rstrip("/")
 OWNER = os.environ.get("KANBAN_OWNER", "claude")
-STATUSES = ["backlog", "todo", "in-progress", "done", "cancel"]
+STATUSES = ["needs-feedback", "backlog", "todo", "in-progress", "done", "cancel"]
 
 
 class ApiError(Exception):

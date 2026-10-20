@@ -8,7 +8,7 @@ public class CardDTO {
     private String owner;
     private String title;
     private String description;
-    private String status; // backlog, todo, in-progress, done, cancel
+    private String status; // needs-feedback, backlog, todo, in-progress, done, cancel
     private String category; // free-form category
     private Long parentId;
     private Long projectId;

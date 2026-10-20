@@ -59,7 +59,7 @@ Before performing any work, agents should reference the PROJECTS.md file to unde
 - **Every card must belong to a project.** Requests without a valid `projectId` fail with `400` and `{"error": "..."}`.
 - JSON field names are camelCase (`projectId`, not `project_id`).
 - **One level of nesting only:** a parent can have children, but a child can never have children, and a card that already has children cannot become a child. A child must be in the same project as its parent (it defaults to it). Violations fail with `400`.
-- Valid statuses: `backlog`, `todo`, `in-progress`, `done`, `cancel`.
+- Valid statuses: `needs-feedback`, `backlog`, `todo`, `in-progress`, `done`, `cancel`. Use `needs-feedback` when you need a human's input: move the card there and add a comment saying exactly what you need.
 - Deleting a project deletes all of its cards.
 
 ## Raw API reference
@@ -165,5 +165,6 @@ Only the fields you send are changed. A blank `category` clears it. A card can b
    - Move to 'todo' when ready to work
    - Update to 'in-progress' when work begins
    - Complete with 'done' status
+   - Need a human's input? Move to 'needs-feedback' and comment what you need
 4. Break larger work into sub-tasks with `--parent` (parent cards only; sub-tasks cannot have their own sub-tasks)
 5. Add comments for updates and communication

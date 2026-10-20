@@ -7,7 +7,7 @@ import ConfirmModal from '../../components/ConfirmModal';
 import useLiveUpdates from '../../components/useLiveUpdates';
 
 const API = 'http://localhost:8080/api';
-const STATUSES = ['backlog', 'todo', 'in-progress', 'done', 'cancel'];
+const STATUSES = ['needs-feedback', 'backlog', 'todo', 'in-progress', 'done', 'cancel'];
 
 export default function CardDetail() {
   const router = useRouter();
@@ -368,6 +368,7 @@ export default function CardDetail() {
             margin-left: 10px;
           }
 
+          .status.needs-feedback { background: #fce4ec; color: #d81b60; }
           .status.backlog { background: #e3f2fd; color: #1976d2; }
           .status.todo { background: #fff3e0; color: #ef6c00; }
           .status.in-progress { background: #fff8e1; color: #ff8f00; }

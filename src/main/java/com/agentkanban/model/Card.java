@@ -16,7 +16,7 @@ public class Card {
     private String title;
     @Column(length = 10000)
     private String description;
-    private String status; // backlog, todo, in-progress, done, cancel
+    private String status; // needs-feedback, backlog, todo, in-progress, done, cancel
     private String category; // free-form, chosen by the agent; null when uncategorised
     
     @ManyToOne

@@ -24,7 +24,7 @@ export default function Home() {
   const closeDetails = useCallback(() => setDetailsId(null), []);
 
   const boardRef = useRef(null);
-  const LANE_KEYS = ['backlog', 'todo', 'in-progress', 'done', 'cancel'];
+  const LANE_KEYS = ['needs-feedback', 'backlog', 'todo', 'in-progress', 'done', 'cancel'];
   const laneKeyOf = c => (LANE_KEYS.includes(c.status) ? c.status : 'backlog');
   // Changes whenever a card moves lane, appears or disappears: this is what triggers the animation
   const layoutKey = cards.map(c => `${c.id}:${laneKeyOf(c)}`).join('|') + `#${projectFilter}`;
@@ -58,6 +58,7 @@ export default function Home() {
   const live = useLiveUpdates(() => load(true));
 
   const LANES = [
+    { key: 'needs-feedback', label: 'Needs Feedback' },
     { key: 'backlog', label: 'Backlog' },
     { key: 'todo', label: 'To Do' },
     { key: 'in-progress', label: 'In Progress' },
@@ -279,7 +280,7 @@ export default function Home() {
 
         .swimlanes {
           display: grid;
-          grid-template-columns: repeat(5, minmax(220px, 1fr));
+          grid-template-columns: repeat(6, minmax(220px, 1fr));
           gap: 12px;
           overflow-x: auto;
           align-items: start;
@@ -302,6 +303,7 @@ export default function Home() {
           border-bottom: 3px solid #ccc;
         }
 
+        .lane-needs-feedback .lane-header { border-color: #d81b60; }
         .lane-backlog .lane-header { border-color: #1976d2; }
         .lane-todo .lane-header { border-color: #ef6c00; }
         .lane-in-progress .lane-header { border-color: #ff8f00; }
@@ -534,7 +536,7 @@ export default function Home() {
           }
           
           .swimlanes {
-            grid-template-columns: repeat(5, 240px);
+            grid-template-columns: repeat(6, 240px);
           }
         }
       `}</style>
