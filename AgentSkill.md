@@ -34,6 +34,8 @@ $S/kanban.py status 15 done
 | `create --project N --title T --description D [--category C] [--owner O] [--status S] [--parent P]` | Create a card (a sub-task if `--parent` is given) |
 | `status ID STATUS` | Move a card between statuses |
 | `comment ID TEXT [--author A]` | Add a comment |
+| `ask ID TEXT [--author A]` | Ask a human for feedback: comment + move the card to `needs-feedback` |
+| `wait ID [--timeout S] [--interval S]` | Block until a `needs-feedback` card is answered; exit code 2 on timeout |
 | `edit ID [--title --description --category --owner --project --status --parent P --no-parent]` | Change only the given fields |
 | `delete ID --yes` | Delete a card permanently |
 
@@ -72,6 +74,23 @@ A **card** has these fields (JSON, camelCase):
 - **Deleting** a card is permanent; its children become top-level cards. Deleting a **project** deletes all of its cards.
 - JSON field names are camelCase (`projectId`, not `project_id`).
 - The status endpoint takes a bare word as `text/plain` (`todo`), **not** a JSON string (`"todo"` is rejected as an invalid status).
+
+## Asking for feedback (Needs Feedback lane)
+
+When you are blocked on a human decision, or want a review before continuing, park the card in the **Needs Feedback** lane instead of guessing:
+
+```bash
+S=.claude/skills/agent-kanban/scripts
+$S/kanban.py ask 15 "Should the login use email or username? I'll continue with email unless told otherwise."
+$S/kanban.py wait 15 --timeout 120   # optional: block until a human moves the card; exit code 2 = still waiting
+$S/kanban.py show 15                  # read the human's reply in the comments
+$S/kanban.py status 15 in-progress    # resume
+```
+
+- `ask` adds your question as a comment and moves the card to `needs-feedback` (the lane before Backlog). Be specific: state the decision needed, the options and your default.
+- Humans reply with a comment on the card page and move it out of the lane (to `todo`, `in-progress`, ...). `wait` returns as soon as that happens and prints the new comments.
+- Prefer finishing other work over waiting. List what is still waiting on people with `kanban.py cards --status needs-feedback`, and check back later.
+- Don't move a card to `needs-feedback` just to report progress; use a comment for that.
 
 ## Agent workflow
 1. Read [PROJECTS.md](PROJECTS.md) and run `kanban.py projects` to pick the project.

@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -158,6 +159,37 @@ def cmd_comment(a):
     print(json.dumps(c, indent=2)) if a.json else print(f"commented on #{a.id}")
 
 
+def cmd_ask(a):
+    """Ask a human for feedback: comment what you need, then park the card in the needs-feedback lane."""
+    call("POST", f"/api/agent/cards/{a.id}/comments", {"author": a.author, "content": read_text(a.text)})
+    card = call("PUT", f"/api/agent/cards/{a.id}/status", "needs-feedback", text=True)
+    print(json.dumps(card, indent=2)) if a.json else print("asked for feedback: " + card_line(card))
+
+
+def cmd_wait(a):
+    """Block until a card leaves needs-feedback, then print the comments added meanwhile."""
+    card = call("GET", f"/api/cards/{a.id}")
+    if card.get("status") != "needs-feedback":
+        raise ApiError(f"card #{a.id} is not waiting for feedback (status: {card.get('status') or 'backlog'})")
+    seen = max([c["id"] for c in card.get("comments") or []], default=0)
+    deadline = time.time() + a.timeout
+    while time.time() < deadline:
+        time.sleep(min(a.interval, max(0.0, deadline - time.time())))
+        card = call("GET", f"/api/cards/{a.id}")
+        if card.get("status") != "needs-feedback":
+            new = [c for c in card.get("comments") or [] if c["id"] > seen]
+            if a.json:
+                return print(json.dumps({"status": card.get("status"), "newComments": new}, indent=2))
+            print(f"feedback received; #{a.id} is now {card.get('status')}")
+            for c in new:
+                print(f"  comment by {c.get('author')}: {c.get('content')}")
+            if not new:
+                print("  (no new comments; check the card for details)")
+            return
+    print(f"still waiting for feedback on #{a.id} after {a.timeout}s; run `wait {a.id}` again to keep waiting")
+    sys.exit(2)
+
+
 def cmd_edit(a):
     body = {}
     for field in ("title", "description", "category", "owner"):
@@ -228,6 +260,16 @@ def build_parser():
     sp.add_argument("id", type=int)
     sp.add_argument("text", help="comment text, or - to read stdin")
     sp.add_argument("--author", default=OWNER)
+
+    sp = add("ask", cmd_ask, "ask a human for feedback: add a comment and move the card to needs-feedback")
+    sp.add_argument("id", type=int)
+    sp.add_argument("text", help="what you need, or - to read stdin")
+    sp.add_argument("--author", default=OWNER)
+
+    sp = add("wait", cmd_wait, "wait until a needs-feedback card is answered (exit code 2 on timeout)")
+    sp.add_argument("id", type=int)
+    sp.add_argument("--timeout", type=int, default=120, help="seconds to wait (default 120)")
+    sp.add_argument("--interval", type=float, default=3, help="seconds between checks (default 3)")
 
     sp = add("edit", cmd_edit, "change fields of a card (only the given fields change)")
     sp.add_argument("id", type=int)
