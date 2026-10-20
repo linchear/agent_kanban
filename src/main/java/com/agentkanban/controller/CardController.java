@@ -22,10 +22,13 @@ public class CardController {
     @Autowired
     private CardService cardService;
     
-    // Get all cards
+    // Get all cards, optionally filtered: /api/cards?projectId=1&status=todo&owner=claude&category=docs
     @GetMapping
-    public List<CardDTO> getAllCards() {
-        return cardService.getAllCards();
+    public List<CardDTO> getAllCards(@RequestParam(required = false) Long projectId,
+                                     @RequestParam(required = false) String status,
+                                     @RequestParam(required = false) String owner,
+                                     @RequestParam(required = false) String category) {
+        return cardService.searchCards(projectId, status, owner, category);
     }
     
     // Get card by ID

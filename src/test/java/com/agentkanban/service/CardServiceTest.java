@@ -448,4 +448,25 @@ class CardServiceTest {
         assertThrows(RuntimeException.class, () -> cardService.getCommentForCard(2L, 7L));
         assertThrows(RuntimeException.class, () -> cardService.getCommentForCard(1L, 8L));
     }
+
+    @Test
+    void testSearchCards_FiltersCombineAndTreatMissingStatusAsBacklog() {
+        Project p1 = project(1L);
+        Project p2 = project(2L);
+        Card a = card(1L, p1, null);
+        a.setStatus("todo");
+        a.setCategory("Docs");
+        Card b = card(2L, p1, null);
+        b.setOwner("someone");
+        Card c = card(3L, p2, null);
+        c.setStatus("todo");
+        when(cardRepository.findAll()).thenReturn(Arrays.asList(a, b, c));
+
+        assertEquals(3, cardService.searchCards(null, null, null, null).size());
+        assertEquals(2, cardService.searchCards(1L, null, null, null).size());
+        assertEquals(2, cardService.searchCards(null, "todo", null, null).size());
+        assertEquals(1, cardService.searchCards(null, "backlog", null, null).size(), "no status counts as backlog");
+        assertEquals(1, cardService.searchCards(1L, "todo", "OWNER", "docs").size(), "owner and category ignore case");
+        assertEquals(0, cardService.searchCards(2L, "backlog", null, null).size());
+    }
 }

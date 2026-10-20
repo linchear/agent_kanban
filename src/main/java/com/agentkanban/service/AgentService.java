@@ -30,6 +30,7 @@ public class AgentService {
             - getChildCards(parentId) - Get all sub-tasks of a parent card
             - setCategory via createCard/updateCard - cards carry a free-form category
             - getProjectCategories(projectId) - Get a project's categories with the cards in each
+            - Add ?format=llm to any GET (or write) request for compact plain text instead of JSON
             - getCardDetails(cardId) - Get full details of a card
             """;
     }

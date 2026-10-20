@@ -44,7 +44,7 @@ All commands (`kanban.py <command> --help` for details):
 | `delete ID --yes` | Delete a card permanently |
 
 Tips:
-- Add `--json` before the command (`kanban.py --json cards`) for raw JSON.
+- Read commands print compact LLM-friendly text from the server (`?format=llm`, see below). Add `--json` before the command (`kanban.py --json cards`) for raw JSON when you need exact fields.
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
 - If you get "Cannot reach the Kanban API", run `scripts/start-backend.sh`.
@@ -69,6 +69,24 @@ $S/kanban.py status 15 in-progress    # resume
 - Humans reply with a comment on the card page and move it out of the lane (to `todo`, `in-progress`, ...). `wait` returns as soon as that happens and prints the new comments.
 - Prefer finishing other work over waiting. List what is still waiting on people with `kanban.py cards --status needs-feedback`, and check back later.
 - Don't move a card to `needs-feedback` just to report progress; use a comment for that.
+
+## LLM-friendly output (`?format=llm`)
+
+Add `?format=llm` (or `&format=llm`) to any API request and the server answers with compact plain text instead of JSON: one line per card, no quoting or nesting, dates shortened, long descriptions cut in lists. It is typically **40-75% smaller** than the JSON, so use it whenever you only need to *read* the board. The `kanban.py` read commands (`projects`, `cards`, `show`, `categories`) already do this for you; `--json` switches back to raw JSON.
+
+```text
+$ curl -s "$API/api/cards?projectId=1&status=done&format=llm"
+2 cards:
+#15 [done] Fix broken unit tests | project 1 | category testing | owner claude
+    Fix unit tests: update CardServiceTest for DTO-based CardService, fix Mockito matcher...
+#27 [done] Tests for project and category rules | project 1 | category testing | owner claude
+    Add unit tests for project requirement, category handling, categories grouping...
+```
+
+- List endpoints give a header (`2 cards:`) and one line per item; `show` / `GET /api/cards/{id}?format=llm` gives the full card with description, comments and history; categories come as `## name (count)` sections.
+- Errors keep their HTTP status code but the body is text, e.g. `Error 400: A card must belong to a project`.
+- Without the parameter nothing changes (JSON). Servers too old to know the parameter ignore it and return JSON; `kanban.py` detects this and renders the JSON itself.
+- `GET /api/cards` also accepts server-side filters: `projectId`, `status`, `owner`, `category` (combine freely).
 
 ## Project Reference
 Before performing any work, agents should reference the PROJECTS.md file to understand which project they are working on, and look up the current project IDs with `kanban.py projects`:

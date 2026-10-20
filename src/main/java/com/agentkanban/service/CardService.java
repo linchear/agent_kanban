@@ -40,6 +40,19 @@ public class CardService {
                 .collect(Collectors.toList());
     }
     
+    /**
+     * All cards, optionally filtered. Every filter is optional and they combine with AND.
+     * A card without a status counts as "backlog"; category and owner match ignoring case.
+     */
+    public List<CardDTO> searchCards(Long projectId, String status, String owner, String category) {
+        return getAllCards().stream()
+                .filter(c -> projectId == null || projectId.equals(c.getProjectId()))
+                .filter(c -> status == null || status.equals(c.getStatus() == null ? "backlog" : c.getStatus()))
+                .filter(c -> owner == null || owner.equalsIgnoreCase(c.getOwner()))
+                .filter(c -> category == null || category.equalsIgnoreCase(c.getCategory()))
+                .collect(Collectors.toList());
+    }
+    
     public Optional<CardDTO> getCardById(Long id) {
         return cardRepository.findById(id).map(DTOMapper::toCardDTO);
     }

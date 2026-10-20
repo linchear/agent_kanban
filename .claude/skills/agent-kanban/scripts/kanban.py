@@ -13,6 +13,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASE = os.environ.get("KANBAN_URL", "http://localhost:8080").rstrip("/")
@@ -24,20 +25,12 @@ class ApiError(Exception):
     pass
 
 
-def call(method, path, body=None, text=False):
-    """Send a request; body is JSON unless text=True (then sent as text/plain)."""
-    data = None
-    headers = {}
-    if body is not None:
-        if text:
-            data, headers["Content-Type"] = str(body).encode(), "text/plain"
-        else:
-            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
-    req = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
+def _request(method, path, data=None, headers=None):
+    """Send a request and return (body bytes, content type). Errors become ApiError."""
+    req = urllib.request.Request(BASE + path, data=data, method=method, headers=headers or {})
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            raw = resp.read()
-            return json.loads(raw) if raw else None
+            return resp.read(), resp.headers.get_content_type()
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")
         try:
@@ -51,6 +44,29 @@ def call(method, path, body=None, text=False):
             f"Cannot reach the Kanban API at {BASE} ({e.reason}). Start the backend with "
             f"`mvn spring-boot:run` from the project root, or set KANBAN_URL."
         )
+
+
+def call(method, path, body=None, text=False):
+    """Send a request; body is JSON unless text=True (then sent as text/plain). Returns parsed JSON."""
+    data = None
+    headers = {}
+    if body is not None:
+        if text:
+            data, headers["Content-Type"] = str(body).encode(), "text/plain"
+        else:
+            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+    raw, _ = _request(method, path, data, headers)
+    return json.loads(raw) if raw else None
+
+
+def get_llm(path):
+    """GET with ?format=llm: the server answers with compact plain text made for LLMs (fewer tokens than JSON).
+
+    Returns None when the server is too old to know the parameter (it ignores it and sends JSON),
+    so callers can fall back to rendering the JSON themselves.
+    """
+    raw, ctype = _request("GET", path + ("&" if "?" in path else "?") + "format=llm")
+    return raw.decode("utf-8", "replace") if ctype == "text/plain" else None
 
 
 def read_text(value):
@@ -94,6 +110,10 @@ def cmd_health(a):
 
 
 def cmd_projects(a):
+    if not a.json:
+        text = get_llm("/api/projects")
+        if text is not None:
+            return print(text)
     projects = call("GET", "/api/projects")
     if a.json:
         return print(json.dumps(projects, indent=2))
@@ -102,6 +122,12 @@ def cmd_projects(a):
 
 
 def cmd_cards(a):
+    if not a.json:
+        query = {"projectId": a.project, "status": a.status, "owner": a.owner, "category": a.category}
+        qs = urllib.parse.urlencode({k: v for k, v in query.items() if v is not None})
+        text = get_llm("/api/cards" + ("?" + qs if qs else ""))
+        if text is not None:
+            return print(text)
     cards = call("GET", "/api/cards")
     for field, want in (("projectId", a.project), ("status", a.status), ("owner", a.owner), ("category", a.category)):
         if want is not None:
@@ -114,11 +140,23 @@ def cmd_cards(a):
 
 
 def cmd_show(a):
+    if not a.json:
+        text = get_llm(f"/api/cards/{a.id}")
+        if text is not None:
+            print(text)
+            children = get_llm(f"/api/agent/cards/{a.id}/children")
+            if children and children != "No results.":
+                print("Sub-tasks:\n" + children)
+            return
     c = call("GET", f"/api/cards/{a.id}")
     print(json.dumps(c, indent=2)) if a.json else show_card(c)
 
 
 def cmd_categories(a):
+    if not a.json:
+        text = get_llm(f"/api/agent/projects/{a.project}/categories")
+        if text is not None:
+            return print(text)
     cats = call("GET", f"/api/agent/projects/{a.project}/categories")
     if a.json:
         return print(json.dumps(cats, indent=2))
