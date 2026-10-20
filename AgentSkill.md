@@ -42,8 +42,9 @@ $S/kanban.py status 15 done
 Tips:
 - Read commands print compact LLM-friendly text from the server (`?format=llm`, see below). Put `--json` before the command (`kanban.py --json cards`) for raw JSON when you need exact fields.
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
-- Default owner/author is `claude`; set `KANBAN_OWNER` to change it. `KANBAN_URL` changes the API address.
-- On "Cannot reach the Kanban API", run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root).
+- Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
+- Default project: `create` and `categories` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project. `KANBAN_URL` changes the API address.
+- On "Cannot reach the Kanban API", run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root). It finds the Agent Kanban repo via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`.
 
 ## Live updates
 

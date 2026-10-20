@@ -4,17 +4,21 @@
 Usage: kanban.py [--json] <command> [args]      (run with --help for the full list)
 
 Environment:
-  KANBAN_URL    API base URL (default http://localhost:8080)
-  KANBAN_OWNER  default owner/author for created cards and comments (default "claude")
+  KANBAN_URL      API base URL (default http://localhost:8080)
+  KANBAN_OWNER    default owner/author for created cards and comments (default "claude")
+  KANBAN_PROJECT  default project ID for `create` and `categories`. If unset, a `project id: N` line in the
+                  nearest PROJECTS.md (searching from the current directory upwards) is used.
 """
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 BASE = os.environ.get("KANBAN_URL", "http://localhost:8080").rstrip("/")
 OWNER = os.environ.get("KANBAN_OWNER", "claude")
@@ -23,6 +27,20 @@ STATUSES = ["needs-feedback", "backlog", "todo", "in-progress", "done", "cancel"
 
 class ApiError(Exception):
     pass
+
+
+def default_project():
+    """The project this checkout works on: $KANBAN_PROJECT, else `project id: N` in the nearest PROJECTS.md."""
+    env = os.environ.get("KANBAN_PROJECT", "").strip()
+    if env.isdigit():
+        return int(env)
+    here = Path.cwd().resolve()
+    for folder in [here, *here.parents]:
+        projects_md = folder / "PROJECTS.md"
+        if projects_md.is_file():
+            match = re.search(r"^\s*project id:\s*(\d+)\s*$", projects_md.read_text(errors="replace"), re.I | re.M)
+            return int(match.group(1)) if match else None  # the nearest PROJECTS.md decides
+    return None
 
 
 def _request(method, path, data=None, headers=None):
@@ -153,6 +171,10 @@ def cmd_show(a):
 
 
 def cmd_categories(a):
+    if a.project is None:
+        a.project = default_project()
+    if a.project is None:
+        raise ApiError("pass a project ID (no default: set KANBAN_PROJECT or add `project id: N` to PROJECTS.md)")
     if not a.json:
         text = get_llm(f"/api/agent/projects/{a.project}/categories")
         if text is not None:
@@ -172,8 +194,11 @@ def cmd_create(a):
         "owner": a.owner,
         "description": read_text(a.description),
     }
-    if a.project is not None:
-        body["projectId"] = a.project
+    project = a.project
+    if project is None and a.parent is None:
+        project = default_project()  # a child uses its parent's project, so only default top-level cards
+    if project is not None:
+        body["projectId"] = project
     if a.parent is not None:
         body["parentId"] = a.parent  # a child defaults to its parent's project
     if a.category:
@@ -279,10 +304,10 @@ def build_parser():
     sp.add_argument("id", type=int)
 
     sp = add("categories", cmd_categories, "list a project's categories with their cards")
-    sp.add_argument("project", type=int)
+    sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
 
     sp = add("create", cmd_create, "create a card (starts in backlog unless --status given)")
-    sp.add_argument("--project", type=int, help="project ID (required unless --parent is given; see `projects`)")
+    sp.add_argument("--project", type=int, help="project ID (see `projects`); defaults to $KANBAN_PROJECT or PROJECTS.md, or the parent's")
     sp.add_argument("--parent", type=int, help="make this a child of card ID (one level only; same project)")
     sp.add_argument("--title", required=True, help="short heading")
     sp.add_argument("--description", required=True, help="longer text, or - to read stdin")

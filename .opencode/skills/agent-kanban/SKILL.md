@@ -47,7 +47,8 @@ Tips:
 - Read commands print compact LLM-friendly text from the server (`?format=llm`, see below). Add `--json` before the command (`kanban.py --json cards`) for raw JSON when you need exact fields.
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
-- If you get "Cannot reach the Kanban API", run `scripts/start-backend.sh`.
+- Default project: `create` and `categories` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project.
+- If you get "Cannot reach the Kanban API", run `scripts/start-backend.sh`. It finds the Agent Kanban repo via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`.
 
 Fuller documentation (data model, limits, error codes) is in [AgentSkill.md](AgentSkill.md). Runnable sample scripts in `curl`, Python and Node are in `.opencode/skills/agent-kanban/examples/`.
 
