@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Command-line client for the Agent Kanban API (standard library only).
+
+Usage: kanban.py [--json] <command> [args]      (run with --help for the full list)
+
+Environment:
+  KANBAN_URL    API base URL (default http://localhost:8080)
+  KANBAN_OWNER  default owner/author for created cards and comments (default "claude")
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+BASE = os.environ.get("KANBAN_URL", "http://localhost:8080").rstrip("/")
+OWNER = os.environ.get("KANBAN_OWNER", "claude")
+STATUSES = ["backlog", "todo", "in-progress", "done", "cancel"]
+
+
+class ApiError(Exception):
+    pass
+
+
+def call(method, path, body=None, text=False):
+    """Send a request; body is JSON unless text=True (then sent as text/plain)."""
+    data = None
+    headers = {}
+    if body is not None:
+        if text:
+            data, headers["Content-Type"] = str(body).encode(), "text/plain"
+        else:
+            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+    req = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")
+        try:
+            detail = json.loads(detail).get("error", detail)
+        except ValueError:
+            pass
+        hint = {404: "not found", 400: "rejected"}.get(e.code, "failed")
+        raise ApiError(f"{method} {path} {hint} (HTTP {e.code}): {detail}")
+    except urllib.error.URLError as e:
+        raise ApiError(
+            f"Cannot reach the Kanban API at {BASE} ({e.reason}). Start the backend with "
+            f"`mvn spring-boot:run` from the project root, or set KANBAN_URL."
+        )
+
+
+def read_text(value):
+    """'-' means read the text from stdin (handy for long or multi-line descriptions)."""
+    return sys.stdin.read().strip() if value == "-" else value
+
+
+def card_line(c):
+    cat = f" [{c['category']}]" if c.get("category") else ""
+    title = c.get("title") or (c.get("description") or "")[:60]
+    return f"#{c['id']:<4} {c.get('status') or 'backlog':<11} p{c.get('projectId')}{cat}  {title}  ({c.get('owner')})"
+
+
+def show_card(c):
+    print(f"#{c['id']}  {c.get('title') or '(no title)'}")
+    print(f"  status:      {c.get('status') or 'backlog'}")
+    print(f"  project:     {c.get('projectId')}")
+    print(f"  category:    {c.get('category') or '-'}")
+    print(f"  owner:       {c.get('owner')}")
+    print(f"  parent:      {c.get('parentId') or '-'}")
+    children = call("GET", f"/api/agent/cards/{c['id']}/children")
+    for ch in children:
+        print(f"  child:       {card_line(ch)}")
+    print(f"  description: {c.get('description')}")
+    for cm in c.get("comments") or []:
+        print(f"  comment by {cm.get('author')}: {cm.get('content')}")
+    for h in c.get("history") or []:
+        print(f"  history: {h.get('action')} {h.get('oldValue') or ''} -> {h.get('newValue') or ''}")
+
+
+def check_status(status):
+    if status not in STATUSES:
+        raise ApiError(f"invalid status '{status}'; use one of: {', '.join(STATUSES)}")
+
+
+# --- commands -------------------------------------------------------------
+
+def cmd_health(a):
+    projects = call("GET", "/api/projects")
+    print(f"OK: {BASE} is up ({len(projects)} projects)")
+
+
+def cmd_projects(a):
+    projects = call("GET", "/api/projects")
+    if a.json:
+        return print(json.dumps(projects, indent=2))
+    for p in projects:
+        print(f"{p['id']:<4} {p['name']}  -  {p.get('description') or ''}")
+
+
+def cmd_cards(a):
+    cards = call("GET", "/api/cards")
+    for field, want in (("projectId", a.project), ("status", a.status), ("owner", a.owner), ("category", a.category)):
+        if want is not None:
+            cards = [c for c in cards if (c.get(field) or ("backlog" if field == "status" else None)) == want]
+    if a.json:
+        return print(json.dumps(cards, indent=2))
+    for c in cards:
+        print(card_line(c))
+    print(f"-- {len(cards)} card(s)")
+
+
+def cmd_show(a):
+    c = call("GET", f"/api/cards/{a.id}")
+    print(json.dumps(c, indent=2)) if a.json else show_card(c)
+
+
+def cmd_categories(a):
+    cats = call("GET", f"/api/agent/projects/{a.project}/categories")
+    if a.json:
+        return print(json.dumps(cats, indent=2))
+    for c in cats:
+        print(f"{c['category'] or '(uncategorised)'}  ({c['cardCount']})")
+        for card in c["cards"]:
+            print("   " + card_line(card))
+
+
+def cmd_create(a):
+    body = {
+        "title": a.title,
+        "owner": a.owner,
+        "description": read_text(a.description),
+    }
+    if a.project is not None:
+        body["projectId"] = a.project
+    if a.parent is not None:
+        body["parentId"] = a.parent  # a child defaults to its parent's project
+    if a.category:
+        body["category"] = a.category
+    if a.status:
+        check_status(a.status)
+    card = call("POST", "/api/agent/cards", body)
+    if a.status and a.status != "backlog":  # new cards always start in backlog
+        card = call("PUT", f"/api/agent/cards/{card['id']}/status", a.status, text=True)
+    print(json.dumps(card, indent=2)) if a.json else print("created " + card_line(card))
+
+
+def cmd_status(a):
+    check_status(a.status)
+    card = call("PUT", f"/api/agent/cards/{a.id}/status", a.status, text=True)
+    print(json.dumps(card, indent=2)) if a.json else print("updated " + card_line(card))
+
+
+def cmd_comment(a):
+    c = call("POST", f"/api/agent/cards/{a.id}/comments", {"author": a.author, "content": read_text(a.text)})
+    print(json.dumps(c, indent=2)) if a.json else print(f"commented on #{a.id}")
+
+
+def cmd_edit(a):
+    body = {}
+    for field in ("title", "description", "category", "owner"):
+        v = getattr(a, field)
+        if v is not None:
+            body[field] = read_text(v)
+    if a.project is not None:
+        body["projectId"] = a.project
+    if a.parent is not None:
+        body["parentId"] = a.parent
+    if a.no_parent:
+        body["parentId"] = 0  # 0 = make top-level
+    if a.status:
+        check_status(a.status)
+        body["status"] = a.status
+    if not body:
+        raise ApiError("nothing to change; pass at least one of --title/--description/--category/--owner/--project/--parent/--no-parent/--status")
+    card = call("PUT", f"/api/cards/{a.id}", body)
+    print(json.dumps(card, indent=2)) if a.json else print("edited " + card_line(card))
+
+
+def cmd_delete(a):
+    if not a.yes:
+        raise ApiError("refusing to delete without --yes (deleting a card is permanent)")
+    call("DELETE", f"/api/cards/{a.id}")
+    print(f"deleted card #{a.id}")
+
+
+def build_parser():
+    p = argparse.ArgumentParser(description="Agent Kanban API client", epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--json", action="store_true", help="print raw JSON instead of a summary")
+    sub = p.add_subparsers(dest="command", required=True, metavar="command")
+
+    def add(name, fn, help_):
+        sp = sub.add_parser(name, help=help_)
+        sp.set_defaults(fn=fn)
+        return sp
+
+    add("health", cmd_health, "check that the API is reachable")
+    add("projects", cmd_projects, "list projects and their IDs")
+
+    sp = add("cards", cmd_cards, "list cards, optionally filtered")
+    sp.add_argument("--project", type=int)
+    sp.add_argument("--status", choices=STATUSES)
+    sp.add_argument("--owner")
+    sp.add_argument("--category")
+
+    sp = add("show", cmd_show, "show one card with comments and history")
+    sp.add_argument("id", type=int)
+
+    sp = add("categories", cmd_categories, "list a project's categories with their cards")
+    sp.add_argument("project", type=int)
+
+    sp = add("create", cmd_create, "create a card (starts in backlog unless --status given)")
+    sp.add_argument("--project", type=int, help="project ID (required unless --parent is given; see `projects`)")
+    sp.add_argument("--parent", type=int, help="make this a child of card ID (one level only; same project)")
+    sp.add_argument("--title", required=True, help="short heading")
+    sp.add_argument("--description", required=True, help="longer text, or - to read stdin")
+    sp.add_argument("--owner", default=OWNER)
+    sp.add_argument("--category", help="free-form; reuse existing names (see `categories`)")
+    sp.add_argument("--status", choices=STATUSES)
+
+    sp = add("status", cmd_status, "move a card to another status")
+    sp.add_argument("id", type=int)
+    sp.add_argument("status", choices=STATUSES)
+
+    sp = add("comment", cmd_comment, "add a comment to a card")
+    sp.add_argument("id", type=int)
+    sp.add_argument("text", help="comment text, or - to read stdin")
+    sp.add_argument("--author", default=OWNER)
+
+    sp = add("edit", cmd_edit, "change fields of a card (only the given fields change)")
+    sp.add_argument("id", type=int)
+    for f in ("title", "description", "category", "owner"):
+        sp.add_argument(f"--{f}", help="blank value clears category/title" if f in ("title", "category") else None)
+    sp.add_argument("--project", type=int, help="move to another project")
+    sp.add_argument("--parent", type=int, help="make this a child of card ID (one level only; same project)")
+    sp.add_argument("--no-parent", action="store_true", help="turn a child back into a top-level card")
+    sp.add_argument("--status", choices=STATUSES)
+
+    sp = add("delete", cmd_delete, "delete a card permanently")
+    sp.add_argument("id", type=int)
+    sp.add_argument("--yes", action="store_true", help="confirm the deletion")
+    return p
+
+
+def main():
+    args = build_parser().parse_args()
+    try:
+        args.fn(args)
+    except ApiError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

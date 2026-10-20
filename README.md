@@ -1,0 +1,62 @@
+# Agent Kanban System
+
+## Overview
+This is a Spring Boot + Next.js based Kanban board system that supports project-based task management with special consideration for agent integration.
+
+## Project Structure
+- **Backend**: Spring Boot application with H2 database
+- **Frontend**: Next.js React application
+- **Database**: H2 (file-based, persists across restarts)
+
+## Features Implemented
+1. **Core System**:
+   - Project management (create, read, update, delete)
+   - Card management with status tracking (backlog, todo, in-progress, done, cancel)
+   - Parent-child relationships between cards
+   - Human-only project management (agents reference PROJECTS.md)
+
+2. **Agent Integration**:
+   - `PROJECTS.md` - Context documentation for agents
+   - `AgentSkill.md` - Complete agent documentation
+   - Agent can work within projects as defined in PROJECTS.md
+
+3. **Frontend Interface**:
+   - Dashboard showing cards across all projects  
+   - Project-specific views and management
+   - Responsive design works on all devices
+
+## How to Run
+
+### Backend (Spring Boot):
+```bash
+cd path/to/agent_kanban
+mvn spring-boot:run -DskipTests
+```
+- Application starts on port 8080
+- H2 Console available at: http://localhost:8080/h2-console
+- Database is now persisted to disk in the `data` directory
+
+### Frontend (Next.js):
+```bash
+cd path/to/agent_kanban/frontend-app
+npm run dev
+```
+- Application starts on port 3000
+
+## API Endpoints
+- `GET /api/projects` - Get all projects
+- `POST /api/projects` - Create new project  
+- `PUT /api/projects/{id}` - Update project
+- `DELETE /api/projects/{id}` - Delete project
+- `GET /api/cards` - Get all cards
+- `POST /api/cards` - Create new card
+
+## Tasks Status
+The system is ready to track real development tasks. Sample tasks for the "Agent Kanban Development" project have been created in the frontend application.
+
+## Duplicate Prevention  
+System prevents duplicate project names by throwing error messages when attempting to create projects with existing names.
+
+## Agent Integration Documentation
+- `PROJECTS.md` - Lists available projects and their contexts
+- `AgentSkill.md` - Explains how agents should interact with the system

@@ -1,0 +1,20 @@
+# Build output
+target/
+frontend-app/.next/
+frontend-app/out/
+
+# Dependencies
+node_modules/
+
+# Local database and logs (H2 files hold your board data)
+data/
+*.log
+*.trace.db
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Local Claude Code settings
+.claude/settings.local.json

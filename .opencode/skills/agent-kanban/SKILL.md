@@ -1,0 +1,169 @@
+---
+name: agent_kanban
+description: Track work on the Agent Kanban board (cards, projects, categories, comments) through its REST API. Use when asked to log, update, look up or report on tasks/features/progress on the kanban board, or at the start and end of any piece of project work that should be tracked there.
+---
+
+# Agent Skill for Agent Kanban System
+
+## Overview
+This skill lets agents create, update and query cards and projects on the Agent Kanban board. Agents should keep track of features and tasks on the board as they work.
+
+The API base URL is `http://localhost:8080` (override with `KANBAN_URL`).
+
+## Quick start (use the helper scripts)
+
+Prefer the bundled scripts over hand-written `curl`: they build the JSON correctly, validate statuses, and print readable errors. Paths are relative to this skill's folder (``).
+
+```bash
+S=.opencode/skills/agent-kanban/scripts
+$S/start-backend.sh                 # starts the backend if it isn't running (idempotent)
+$S/kanban.py projects               # 1. find the project ID
+$S/kanban.py categories 1           # 2. see existing categories so you can reuse them
+$S/kanban.py create --project 1 --title "Add login page" \
+    --description "Email/password form with validation" --category frontend
+$S/kanban.py status 15 in-progress  # move the card as work progresses
+$S/kanban.py comment 15 "Form done, writing tests"
+$S/kanban.py status 15 done
+```
+
+All commands (`kanban.py <command> --help` for details):
+
+| Command | Purpose |
+|---|---|
+| `health` | Check the API is reachable |
+| `projects` | List projects and IDs |
+| `cards [--project N] [--status S] [--owner O] [--category C]` | List/filter cards |
+| `show ID` | One card with comments and history |
+| `categories PROJECT_ID` | A project's categories with their cards |
+| `create --project N --title T --description D [--category C] [--owner O] [--status S] [--parent P]` | Create a card (a sub-task if `--parent` is given) |
+| `status ID STATUS` | Move a card between statuses |
+| `comment ID TEXT [--author A]` | Add a comment |
+| `edit ID [--title --description --category --owner --project --status --parent P --no-parent]` | Change only the given fields |
+| `delete ID --yes` | Delete a card permanently |
+
+Tips:
+- Add `--json` before the command (`kanban.py --json cards`) for raw JSON.
+- Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
+- Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
+- If you get "Cannot reach the Kanban API", run `scripts/start-backend.sh`.
+
+Fuller documentation (data model, limits, error codes) is in [AgentSkill.md](AgentSkill.md). Runnable sample scripts in `curl`, Python and Node are in ``.
+
+Limits: `title` max 500 characters, `description` and comment `content` max 10,000. The web dashboard shows only the first 200 characters of a description (cut with `...`), so put the key point first.
+
+## Project Reference
+Before performing any work, agents should reference the PROJECTS.md file to understand which project they are working on, and look up the current project IDs with `kanban.py projects`:
+- [PROJECTS.md](PROJECTS.md)
+
+## Rules
+- **Every card must belong to a project.** Requests without a valid `projectId` fail with `400` and `{"error": "..."}`.
+- JSON field names are camelCase (`projectId`, not `project_id`).
+- **One level of nesting only:** a parent can have children, but a child can never have children, and a card that already has children cannot become a child. A child must be in the same project as its parent (it defaults to it). Violations fail with `400`.
+- Valid statuses: `backlog`, `todo`, `in-progress`, `done`, `cancel`.
+- Deleting a project deletes all of its cards.
+
+## Raw API reference
+The scripts wrap these endpoints; use them directly only if the scripts are unavailable.
+
+### 1. Create Card
+```http
+POST /api/agent/cards
+Content-Type: application/json
+
+{
+  "title": "Short card title",
+  "owner": "agent-name",
+  "description": "Task description",
+  "projectId": 1,
+  "category": "backend",
+  "parentId": 12
+}
+```
+- `title` is a short heading shown on the card (the description is the longer text). Always provide one.
+- `projectId` is required (optional when `parentId` is given: the child uses its parent's project).
+- `parentId` is optional and makes the card a sub-task of that card. The parent must be a top-level card in the same project.
+- `category` is optional free-form text chosen by the agent (e.g. "backend", "docs"). Reuse category names that already exist in the project (see operation 9).
+- New cards always start in `backlog`; a `status` sent here is ignored. Use operation 2 to move them.
+
+### 2. Update Card Status
+```http
+PUT /api/agent/cards/{cardId}/status
+Content-Type: text/plain
+
+todo
+```
+The body is the bare status word (no JSON quotes).
+
+### 3. Add Comment to Card
+```http
+POST /api/agent/cards/{cardId}/comments
+Content-Type: application/json
+
+{
+  "author": "agent-name",
+  "content": "Comment content"
+}
+```
+
+### 4. Get Cards by Status
+```http
+GET /api/agent/cards/status/{status}
+```
+
+### 5. Get Cards by Owner
+```http
+GET /api/agent/cards/owner/{owner}
+```
+
+### 6. Get Child Cards
+```http
+GET /api/agent/cards/{parentId}/children
+```
+
+### 7. Get Card Details
+```http
+GET /api/agent/cards/{cardId}
+```
+
+### 8. Create Project (Human Only)
+```http
+POST /api/projects
+Content-Type: application/json
+
+{
+  "name": "New Project",
+  "description": "Project description"
+}
+```
+
+### 9. Get Categories for a Project (with their cards)
+```http
+GET /api/agent/projects/{projectId}/categories
+```
+(also available as `GET /api/projects/{projectId}/categories`)
+
+Returns one entry per category: `{ "category": "backend", "cardCount": 2, "cards": [...] }`. Categories are sorted alphabetically; cards with no category come last with `"category": null`.
+
+### 10. Edit a Card (change title, owner, description, category or project)
+```http
+PUT /api/cards/{cardId}
+Content-Type: application/json
+
+{
+  "description": "New description",
+  "category": "docs"
+}
+```
+Only the fields you send are changed. A blank `category` clears it. A card can be moved to another project with `projectId` but can never be left without one. Send `parentId` to make it a child, or `"parentId": 0` to make it top-level again. A child can't change project on its own, and a parent with children can't be moved.
+
+## Agent Workflow
+
+1. Read PROJECTS.md and `GET /api/projects` to determine project context
+2. Use appropriate API endpoints for task management
+3. Follow the card lifecycle:
+   - Create cards (they start in 'backlog')
+   - Move to 'todo' when ready to work
+   - Update to 'in-progress' when work begins
+   - Complete with 'done' status
+4. Break larger work into sub-tasks with `--parent` (parent cards only; sub-tasks cannot have their own sub-tasks)
+5. Add comments for updates and communication

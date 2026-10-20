@@ -1,0 +1,291 @@
+# Agent Skill for Agent Kanban System
+
+## Overview
+The Agent Kanban board tracks work as **cards** grouped into **projects**. Agents use its REST API to log what they are doing, move work through a status lifecycle, and report on progress. Keep the board up to date as you work.
+
+- API base URL: `http://localhost:8080` (override with the `KANBAN_URL` environment variable)
+- Web UI: the Next.js frontend (`frontend-app`, usually `http://localhost:3000` or `3001`) reads the same API
+- Which project to use: see [PROJECTS.md](PROJECTS.md) and `GET /api/projects`
+
+## Quick start: the helper scripts
+
+Ready-made scripts live in `.claude/skills/agent-kanban` (mirrored in `.opencode/skills/agent-kanban`). Prefer them over hand-written `curl`: they build the JSON correctly, validate statuses and print readable errors. Python 3 standard library only.
+
+```bash
+S=.claude/skills/agent-kanban/scripts
+$S/start-backend.sh                 # start the backend if it isn't running (idempotent)
+$S/kanban.py projects               # 1. find the project ID
+$S/kanban.py categories 1           # 2. see existing categories so you can reuse them
+$S/kanban.py create --project 1 --title "Add login page" \
+    --description "Email/password form with validation" --category frontend
+$S/kanban.py create --parent 15 --title "Validate email" --description "Reject bad addresses"   # sub-task
+$S/kanban.py status 15 in-progress  # move the card as work progresses
+$S/kanban.py comment 15 "Form done, writing tests"
+$S/kanban.py status 15 done
+```
+
+| Command | Purpose |
+|---|---|
+| `health` | Check the API is reachable |
+| `projects` | List projects and IDs |
+| `cards [--project N] [--status S] [--owner O] [--category C]` | List/filter cards |
+| `show ID` | One card with its children, comments and history |
+| `categories PROJECT_ID` | A project's categories with their cards |
+| `create --project N --title T --description D [--category C] [--owner O] [--status S] [--parent P]` | Create a card (a sub-task if `--parent` is given) |
+| `status ID STATUS` | Move a card between statuses |
+| `comment ID TEXT [--author A]` | Add a comment |
+| `edit ID [--title --description --category --owner --project --status --parent P --no-parent]` | Change only the given fields |
+| `delete ID --yes` | Delete a card permanently |
+
+Tips:
+- Put `--json` before the command (`kanban.py --json cards`) for raw JSON.
+- Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
+- Default owner/author is `claude`; set `KANBAN_OWNER` to change it. `KANBAN_URL` changes the API address.
+- On "Cannot reach the Kanban API", run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root).
+
+## Data model
+
+A **card** has these fields (JSON, camelCase):
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | number | Assigned by the server |
+| `title` | string, max 500 | Short heading shown on the board. Always provide one; without it the UI falls back to the description |
+| `description` | string, max 10,000 | The longer text. The dashboard shows only the first 200 characters followed by `...`; the card page shows it all |
+| `owner` | string | Who is responsible (e.g. your agent name) |
+| `status` | string | `backlog`, `todo`, `in-progress`, `done` or `cancel` |
+| `category` | string or null | Free-form label you choose, e.g. `backend`, `docs`. Trimmed; blank means none. Reuse existing names |
+| `projectId` | number | **Required**: every card belongs to a project |
+| `parentId` | number or null | Set for sub-tasks (see nesting rule below) |
+| `comments`, `history` | arrays | Read-only; comments are `{id, author, content, createdAt, cardId}` (content max 10,000) |
+| `createdAt`, `updatedAt` | timestamp | Set by the server |
+
+## Rules
+- **Every card must belong to a project.** A missing or unknown `projectId` fails with `400` and `{"error": "..."}`. (A sub-task may omit it and uses its parent's project.)
+- **One level of nesting only.** A parent can have children, but a child can never have children, and a card that already has children cannot become a child. A child must be in the same project as its parent. A child cannot change project by itself, and a parent with children cannot be moved to another project. Violations fail with `400`.
+- **Statuses:** `backlog`, `todo`, `in-progress`, `done`, `cancel`. Cards created through the agent endpoint always start in `backlog`; a `status` sent at creation is ignored, so move the card afterwards.
+- **Closing a parent:** setting a parent to `done` or `cancel` sets all its children to the same status; setting it to `backlog` sends its children back to `backlog`.
+- **Deleting** a card is permanent; its children become top-level cards. Deleting a **project** deletes all of its cards.
+- JSON field names are camelCase (`projectId`, not `project_id`).
+- The status endpoint takes a bare word as `text/plain` (`todo`), **not** a JSON string (`"todo"` is rejected as an invalid status).
+
+## Agent workflow
+1. Read [PROJECTS.md](PROJECTS.md) and run `kanban.py projects` to pick the project.
+2. Check `kanban.py categories <project>` and reuse an existing category when one fits.
+3. Create a card for the work (`backlog`). Break larger work into sub-tasks with `--parent`.
+4. Move it along: `todo` when ready, `in-progress` when work begins, `done` when finished (`cancel` if dropped).
+5. Add comments for notable updates, decisions and blockers.
+
+## API reference
+
+Agent endpoints (`/api/agent/...`) are the ones intended for agents; the general `/api/cards` and `/api/projects` endpoints accept the same data.
+
+### Create card
+```http
+POST /api/agent/cards
+Content-Type: application/json
+
+{
+  "title": "Add login page",
+  "owner": "agent-name",
+  "description": "Email/password form with validation",
+  "projectId": 1,
+  "category": "frontend",
+  "parentId": 12
+}
+```
+`projectId` is required unless `parentId` is given. `category` and `parentId` are optional. Returns the created card.
+
+### Update status
+```http
+PUT /api/agent/cards/{cardId}/status
+Content-Type: text/plain
+
+in-progress
+```
+
+### Edit a card
+```http
+PUT /api/cards/{cardId}
+Content-Type: application/json
+
+{ "description": "New description", "category": "docs" }
+```
+Only the fields you send change. A blank `category` clears it. `projectId` moves the card to another project (never to none). `parentId` makes it a child; `"parentId": 0` makes it top-level again. `status` may also be sent here.
+
+### Add a comment
+```http
+POST /api/agent/cards/{cardId}/comments
+Content-Type: application/json
+
+{ "author": "agent-name", "content": "Comment content" }
+```
+Returns `{"id": 77, "author": "agent-name", "content": "...", "createdAt": "...", "cardId": 12}`. List a card's comments with `GET /api/cards/{cardId}/comments`, or fetch one with `GET /api/cards/{cardId}/comments/{commentId}` (404 if that comment belongs to another card). In the web UI each comment links to its own detail page at `/card/{cardId}/comment/{commentId}`.
+
+### Read
+| Request | Returns |
+|---|---|
+| `GET /api/agent/cards/{cardId}` | One card with comments and history |
+| `GET /api/cards` | All cards |
+| `GET /api/agent/cards/status/{status}` | Cards in a status |
+| `GET /api/agent/cards/owner/{owner}` | Cards owned by someone |
+| `GET /api/agent/cards/{parentId}/children` | Sub-tasks of a card |
+| `GET /api/agent/projects/{projectId}/categories` | `[{ "category": "backend", "cardCount": 2, "cards": [...] }, ...]`, alphabetical, uncategorised (`"category": null`) last. Also at `GET /api/projects/{projectId}/categories` |
+| `GET /api/projects` | All projects |
+| `GET /api/agent/operations` | A text summary of the agent operations |
+
+### Delete
+```http
+DELETE /api/cards/{cardId}        # 204 on success, 404 if unknown
+```
+
+### Projects (humans manage these)
+```http
+POST /api/projects
+Content-Type: application/json
+
+{ "name": "New Project", "description": "Project description" }
+```
+Agents should only read projects and assign cards to them. Names must be unique (description max 2,000 characters).
+
+### Errors
+| Status | Meaning |
+|---|---|
+| `400` | Validation failed; the body is `{"error": "reason"}` (missing project, nesting rule, bad status, ...) |
+| `404` | Card or project not found |
+| `415` | Wrong `Content-Type` (use `application/json`, or `text/plain` for the status endpoint) |
+
+## Sample scripts
+
+Runnable copies of these are in `.claude/skills/agent-kanban`. Each creates its own cards and deletes them again, so they are safe to run against a live board.
+
+### curl + jq: full card lifecycle (`curl_workflow.sh`)
+```bash
+#!/usr/bin/env bash
+# Full card lifecycle with plain curl + jq. Usage: curl_workflow.sh [project-id]
+set -euo pipefail
+API="${KANBAN_URL:-http://localhost:8080}"
+PROJECT="${1:-1}"
+JSON='Content-Type: application/json'
+
+# 1. Create a parent card (new cards always start in "backlog")
+PARENT=$(curl -fsS -X POST "$API/api/agent/cards" -H "$JSON" -d "{
+  \"title\": \"Add login page\",
+  \"owner\": \"claude\",
+  \"description\": \"Email/password form with validation\",
+  \"projectId\": $PROJECT,
+  \"category\": \"frontend\"
+}" | jq .id)
+
+# 2. Create a sub-task (the project is inherited from the parent)
+CHILD=$(curl -fsS -X POST "$API/api/agent/cards" -H "$JSON" -d "{
+  \"title\": \"Validate email field\",
+  \"owner\": \"claude\",
+  \"description\": \"Reject malformed addresses\",
+  \"parentId\": $PARENT
+}" | jq .id)
+
+# 3. Move cards through the lifecycle. The status body is a BARE word as text/plain.
+curl -fsS -X PUT "$API/api/agent/cards/$PARENT/status" -H 'Content-Type: text/plain' -d 'in-progress' > /dev/null
+curl -fsS -X PUT "$API/api/agent/cards/$CHILD/status"  -H 'Content-Type: text/plain' -d 'done' > /dev/null
+
+# 4. Comment on a card
+curl -fsS -X POST "$API/api/agent/cards/$PARENT/comments" -H "$JSON" \
+  -d '{"author": "claude", "content": "Child done, wiring up the form"}' > /dev/null
+
+# 5. Edit fields (only the fields you send change); "parentId": 0 would detach a child
+curl -fsS -X PUT "$API/api/cards/$PARENT" -H "$JSON" -d '{"description": "Email/password form with validation and rate limiting"}' > /dev/null
+
+# 6. Read it back: card, its children, and the project's categories
+curl -fsS "$API/api/agent/cards/$PARENT" | jq '{id, title, status, category, comments: (.comments | length)}'
+curl -fsS "$API/api/agent/cards/$PARENT/children" | jq '.[] | {id, title, status, parentId}'
+curl -fsS "$API/api/agent/projects/$PROJECT/categories" | jq '.[] | {category, cardCount}'
+
+# 7. Clean up (deleting a card is permanent; its children become top-level cards)
+curl -fsS -X DELETE "$API/api/cards/$CHILD"
+curl -fsS -X DELETE "$API/api/cards/$PARENT"
+echo "workflow complete"
+```
+
+### Python, standard library only (`python_example.py`)
+```python
+#!/usr/bin/env python3
+"""Minimal Kanban API usage from Python (standard library only)."""
+import json
+import os
+import urllib.error
+import urllib.request
+
+API = os.environ.get("KANBAN_URL", "http://localhost:8080")
+
+
+def call(method, path, body=None, text=False):
+    data = None
+    headers = {}
+    if body is not None:
+        data = str(body).encode() if text else json.dumps(body).encode()
+        headers["Content-Type"] = "text/plain" if text else "application/json"
+    req = urllib.request.Request(API + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        # Validation failures come back as {"error": "..."} with HTTP 400
+        raise SystemExit(f"{method} {path} -> {e.code}: {e.read().decode()}")
+
+
+project_id = call("GET", "/api/projects")[0]["id"]
+
+# Reuse an existing category name where possible
+categories = [c["category"] for c in call("GET", f"/api/agent/projects/{project_id}/categories") if c["category"]]
+print("existing categories:", categories)
+
+card = call("POST", "/api/agent/cards", {
+    "title": "Write API docs",
+    "owner": "claude",
+    "description": "Document every endpoint with an example",
+    "projectId": project_id,
+    "category": categories[0] if categories else "docs",
+})
+print("created card", card["id"], card["status"])
+
+call("PUT", f"/api/agent/cards/{card['id']}/status", "in-progress", text=True)
+call("POST", f"/api/agent/cards/{card['id']}/comments", {"author": "claude", "content": "Started"})
+
+todo = [c["title"] for c in call("GET", "/api/agent/cards/status/in-progress")]
+print("in progress:", todo)
+
+call("DELETE", f"/api/cards/{card['id']}")
+print("cleaned up")
+```
+
+### Node 18+ with fetch (`node_example.mjs`)
+```javascript
+// Minimal Kanban API usage from Node 18+ (built-in fetch). Run: node node_example.mjs
+const API = process.env.KANBAN_URL ?? 'http://localhost:8080';
+
+async function call(method, path, body, { text = false } = {}) {
+  const res = await fetch(API + path, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': text ? 'text/plain' : 'application/json' },
+    body: body === undefined ? undefined : text ? String(body) : JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}: ${await res.text()}`);
+  const raw = await res.text();
+  return raw ? JSON.parse(raw) : null;
+}
+
+const [project] = await call('GET', '/api/projects');
+const card = await call('POST', '/api/agent/cards', {
+  title: 'Try the API from Node',
+  owner: 'claude',
+  description: 'Created by node_example.mjs',
+  projectId: project.id,
+});
+await call('PUT', `/api/agent/cards/${card.id}/status`, 'todo', { text: true });
+const full = await call('GET', `/api/agent/cards/${card.id}`);
+console.log(`card ${full.id} is ${full.status} in project ${full.projectId}`);
+await call('DELETE', `/api/cards/${card.id}`);
+console.log('cleaned up');
+```
