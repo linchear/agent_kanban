@@ -5,6 +5,8 @@ import { useRouter } from 'next/router';
 import Layout from '../_layout';
 import ConfirmModal from '../../components/ConfirmModal';
 import useLiveUpdates from '../../components/useLiveUpdates';
+import Markdown from '../../components/Markdown';
+import { titleFor } from '../../components/markdownText';
 
 const API = 'http://localhost:8080/api';
 const STATUSES = ['needs-feedback', 'backlog', 'todo', 'in-progress', 'done', 'cancel'];
@@ -139,7 +141,7 @@ export default function CardDetail() {
     <Layout live={live}>
       <div className="container">
         <Head>
-          <title>{card.title || card.description} - Agent Kanban</title>
+          <title>{titleFor(card)} - Agent Kanban</title>
         </Head>
 
         {editing ? (
@@ -150,6 +152,7 @@ export default function CardDetail() {
             </label>
             <label>Description
               <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} required />
+              <span className="hint">Markdown supported: headings, lists, tables, task lists, code blocks, links.</span>
             </label>
             <label>Owner
               <input value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })} required />
@@ -176,8 +179,13 @@ export default function CardDetail() {
           </form>
         ) : (
           <div className="card-detail">
-            <h1>{card.title || card.description}</h1>
-            <p><strong>Description:</strong> {card.description}</p>
+            <h1>{titleFor(card)}</h1>
+            <div className="description">
+              <strong>Description:</strong>
+              <div className="description-body">
+                {card.description ? <Markdown>{card.description}</Markdown> : <span className="muted">None</span>}
+              </div>
+            </div>
             <p><strong>Owner:</strong> {card.owner}</p>
             <p><strong>Status:</strong>
               <span className={`status ${card.status}`}>{card.status || 'backlog'}</span>
@@ -187,7 +195,7 @@ export default function CardDetail() {
             {card.parentId && (
               <p><strong>Parent:</strong>{' '}
                 <Link href={`/card/${card.parentId}`}>
-                  {parent ? (parent.title || parent.description) : `Card ${card.parentId}`}
+                  {parent ? titleFor(parent) : `Card ${card.parentId}`}
                 </Link>
               </p>
             )}
@@ -197,7 +205,7 @@ export default function CardDetail() {
                 <ul className="subtasks">
                   {children.map(ch => (
                     <li key={ch.id}>
-                      <Link href={`/card/${ch.id}`}>{ch.title || ch.description}</Link>
+                      <Link href={`/card/${ch.id}`}>{titleFor(ch)}</Link>
                       <span className={`status ${ch.status}`}>{ch.status || 'backlog'}</span>
                     </li>
                   ))}
@@ -247,7 +255,7 @@ export default function CardDetail() {
         <ConfirmModal
           open={confirmDelete}
           title="Delete card?"
-          message={`"${card.title || card.description}" will be permanently deleted. This cannot be undone.`}
+          message={`"${titleFor(card)}" will be permanently deleted. This cannot be undone.`}
           confirmLabel="Delete card"
           danger
           onConfirm={handleDelete}
@@ -293,6 +301,22 @@ export default function CardDetail() {
           }
 
           .muted { color: #888; }
+
+          .description-body {
+            margin: 6px 0 14px;
+            padding: 12px 14px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+          }
+
+          .hint {
+            display: block;
+            margin-top: 4px;
+            color: #888;
+            font-size: 12px;
+            font-weight: normal;
+          }
 
           .comment-list {
             list-style: none;

@@ -76,7 +76,7 @@ A **card** has these fields (JSON, camelCase):
 |---|---|---|
 | `id` | number | Assigned by the server |
 | `title` | string, max 500 | Short heading shown on the board. Always provide one; without it the UI falls back to the description |
-| `description` | string, max 10,000 | The longer text. The dashboard shows only the first 200 characters followed by `...`; the card page shows it all |
+| `description` | string, max 10,000 | The longer text. Rendered as **GitHub-flavoured markdown** (headings, lists, tables, task lists, code blocks, links; raw HTML is not rendered; single newlines stay line breaks). The dashboard shows only the first 200 characters as plain text followed by `...`; the details pop-up and card page show it all, formatted |
 | `owner` | string | Who is responsible (e.g. your agent name) |
 | `status` | string | `needs-feedback`, `backlog`, `todo`, `in-progress`, `done` or `cancel` |
 | `category` | string or null | Free-form label you choose, e.g. `backend`, `docs`. Trimmed; blank means none. Reuse existing names |

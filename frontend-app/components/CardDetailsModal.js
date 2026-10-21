@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Markdown from './Markdown';
+import { titleFor } from './markdownText';
 
 const STATUS_LABELS = {
   'needs-feedback': 'Needs Feedback',
@@ -34,7 +36,7 @@ export default function CardDetailsModal({ card, cards = [], projects = [], onCl
   const parent = card.parentId ? cards.find(c => c.id === card.parentId) : null;
   const children = cards.filter(c => c.parentId === card.id);
   const comments = card.comments || [];
-  const label = c => c.title || c.description;
+  const label = titleFor;
 
   return (
     <div className="backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
@@ -66,7 +68,9 @@ export default function CardDetailsModal({ card, cards = [], projects = [], onCl
         </dl>
 
         <h3>Description</h3>
-        <div className="description">{card.description || 'No description.'}</div>
+        <div className="description">
+          {card.description ? <Markdown>{card.description}</Markdown> : 'No description.'}
+        </div>
 
         {children.length > 0 && (
           <>
@@ -173,7 +177,6 @@ export default function CardDetailsModal({ card, cards = [], projects = [], onCl
           background: #f5f5f5;
           border-radius: 4px;
           padding: 12px;
-          white-space: pre-wrap;
         }
 
         .plain {

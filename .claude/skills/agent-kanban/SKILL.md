@@ -52,7 +52,7 @@ Tips:
 
 Fuller documentation (data model, limits, error codes) is in [AgentSkill.md](AgentSkill.md). Runnable sample scripts in `curl`, Python and Node are in `.claude/skills/agent-kanban/examples/`.
 
-Limits: `title` max 500 characters, `description` and comment `content` max 10,000. The web dashboard shows only the first 200 characters of a description (cut with `...`), so put the key point first.
+Limits: `title` max 500 characters, `description` and comment `content` max 10,000. Descriptions are rendered as **GitHub-flavoured markdown** on the board (headings, lists, tables, task lists, code blocks, links; raw HTML is not rendered), so you can structure longer notes. Single newlines stay line breaks. The dashboard shows only the first 200 characters of a description as plain text (cut with `...`), so put the key point first.
 
 ## Asking for feedback
 

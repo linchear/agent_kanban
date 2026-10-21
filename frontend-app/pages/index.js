@@ -4,6 +4,7 @@ import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
 import CardDetailsModal from '../components/CardDetailsModal';
 import useFlipAnimation from '../components/useFlipAnimation';
+import { excerpt, titleFor } from '../components/markdownText';
 
 export default function Home() {
   const [cards, setCards] = useState([]);
@@ -108,9 +109,8 @@ export default function Home() {
   ];
   const cardById = id => cards.find(c => c.id === id);
   const childCount = card => cards.filter(c => c.parentId === card.id).length;
-  const snippet = (text, max = 200) =>
-    text && text.length > max ? `${text.slice(0, max).trimEnd()}...` : text;
-  const titleOf = card => card.title || snippet(card.description);
+  // Descriptions are markdown: the short views show them as plain text (the details modal renders them)
+  const titleOf = titleFor;
   const laneOf = card => (LANES.some(l => l.key === card.status) ? card.status : 'backlog');
   const visibleCards = cards.filter(card =>
     projectFilter === 'all' ? true
@@ -227,7 +227,7 @@ export default function Home() {
                           </button>
                           <div id={`card-body-${card.id}`} className="card-body">
                             <div className="card-body-inner">
-                              {card.title && card.description && <p className="desc">{snippet(card.description)}</p>}
+                              {card.title && card.description && <p className="desc">{excerpt(card.description)}</p>}
                               <div className="tags">
                                 {card.parentId && cardById(card.parentId) && (
                                   <span className="parent-tag" title="Parent card">
