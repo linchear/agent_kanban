@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
 import ConfirmModal from '../components/ConfirmModal';
@@ -127,25 +128,28 @@ export default function Projects() {
           <title>Projects - Agent Kanban</title>
         </Head>
 
-        <div className="header-section">
-          <h1>Projects</h1>
-          <button 
+        <div className="page-head">
+          <div>
+            <h1>Projects</h1>
+            <p className="page-sub">{projects.length} project{projects.length === 1 ? '' : 's'}</p>
+          </div>
+          <button
             onClick={() => {
               setShowCreateForm(!showCreateForm);
               if (editingProject) setEditingProject(null);
             }}
-            className="create-button"
+            className={`btn ${showCreateForm ? '' : 'primary'}`}
           >
-            {showCreateForm ? 'Cancel' : 'Create New Project'}
+            {showCreateForm ? 'Cancel' : '+ New project'}
           </button>
         </div>
 
         {showCreateForm && !editingProject && (
-          <div className="create-form">
-            <h2>Create New Project</h2>
+          <div className="panel create-form">
+            <h2>New project</h2>
             <form onSubmit={handleCreateProject}>
-              <div className="form-group">
-                <label htmlFor="name">Project Name:</label>
+              <div className="field">
+                <label htmlFor="name">Project name</label>
                 <input
                   type="text"
                   id="name"
@@ -156,8 +160,8 @@ export default function Projects() {
                 />
               </div>
               
-              <div className="form-group">
-                <label htmlFor="description">Description:</label>
+              <div className="field">
+                <label htmlFor="description">Description</label>
                 <textarea
                   id="description"
                   name="description"
@@ -167,17 +171,19 @@ export default function Projects() {
                 />
               </div>
               
-              <button type="submit" className="submit-button">Create Project</button>
+              <div className="actions">
+                <button type="submit" className="btn primary">Create project</button>
+              </div>
             </form>
           </div>
         )}
 
         {editingProject && (
-          <div className="create-form">
-            <h2>Edit Project</h2>
+          <div className="panel create-form">
+            <h2>Edit project</h2>
             <form onSubmit={handleUpdateProject}>
-              <div className="form-group">
-                <label htmlFor="edit-name">Project Name:</label>
+              <div className="field">
+                <label htmlFor="edit-name">Project name</label>
                 <input
                   type="text"
                   id="edit-name"
@@ -188,8 +194,8 @@ export default function Projects() {
                 />
               </div>
               
-              <div className="form-group">
-                <label htmlFor="edit-description">Description:</label>
+              <div className="field">
+                <label htmlFor="edit-description">Description</label>
                 <textarea
                   id="edit-description"
                   name="description"
@@ -199,34 +205,34 @@ export default function Projects() {
                 />
               </div>
               
-              <button type="submit" className="submit-button">Update Project</button>
-              <button type="button" onClick={cancelEdit} className="cancel-button">Cancel</button>
+              <div className="actions">
+                <button type="submit" className="btn primary">Save changes</button>
+                <button type="button" onClick={cancelEdit} className="btn">Cancel</button>
+              </div>
             </form>
           </div>
         )}
 
         {projects.length === 0 ? (
-          <p>No projects available</p>
+          <p className="empty">No projects yet. Create one to start tracking work.</p>
         ) : (
           <div className="project-grid">
             {projects.map(project => (
               <div key={project.id} className="project-card">
-                <h2>{project.name}</h2>
-                <p>{project.description}</p>
-                <p><strong>Created:</strong> {new Date(project.createdAt).toLocaleDateString()}</p>
-                <div className="project-actions">
-                  <button 
-                    onClick={() => startEdit(project)}
-                    className="action-button edit-button"
-                  >
-                    Edit
-                  </button>
-                  <button 
-                    onClick={() => setProjectToDelete(project)}
-                    className="action-button delete-button"
-                  >
-                    Delete
-                  </button>
+                <h2>
+                  <Link href={`/project/${project.id}`}>{project.name}</Link>
+                </h2>
+                <p className="project-desc">{project.description}</p>
+                <div className="project-foot">
+                  <span className="created">Created {new Date(project.createdAt).toLocaleDateString()}</span>
+                  <div className="project-actions">
+                    <button onClick={() => startEdit(project)} className="btn small">
+                      Edit
+                    </button>
+                    <button onClick={() => setProjectToDelete(project)} className="btn small ghost-danger">
+                      Delete
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -235,137 +241,82 @@ export default function Projects() {
       </div>
 
       <style jsx>{`
-        .container {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 20px;
-        }
-        
-        .header-section {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 30px;
-        }
-        
-        .create-button {
-          background: #4CAF50;
-          color: white;
-          border: none;
-          padding: 10px 20px;
-          border-radius: 4px;
-          cursor: pointer;
-          font-size: 16px;
-        }
-        
-        .create-button:hover {
-          background: #45a049;
-        }
-        
+
         .create-form {
-          background: #f5f5f5;
-          padding: 20px;
-          border-radius: 8px;
-          margin-bottom: 30px;
+          max-width: 640px;
+          margin-bottom: 28px;
         }
-        
-        .form-group {
-          margin-bottom: 15px;
+
+        .create-form h2 {
+          margin: 0 0 18px;
         }
-        
-        .form-group label {
-          display: block;
-          margin-bottom: 5px;
-          font-weight: bold;
+
+        .empty {
+          padding: 48px 24px;
+          border: 1px dashed var(--border-strong);
+          border-radius: var(--radius-lg);
+          color: var(--text-3);
+          text-align: center;
         }
-        
-        .form-group input,
-        .form-group textarea {
-          width: 100%;
-          padding: 8px;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          box-sizing: border-box;
-        }
-        
-        .submit-button {
-          background: #2196F3;
-          color: white;
-          border: none;
-          padding: 10px 20px;
-          border-radius: 4px;
-          cursor: pointer;
-          font-size: 16px;
-          margin-right: 10px;
-        }
-        
-        .submit-button:hover {
-          background: #1976D2;
-        }
-        
-        .cancel-button {
-          background: #f5f5f5;
-          color: #333;
-          border: 1px solid #ddd;
-          padding: 10px 20px;
-          border-radius: 4px;
-          cursor: pointer;
-          font-size: 16px;
-        }
-        
-        .cancel-button:hover {
-          background: #e0e0e0;
-        }
-        
+
         .project-grid {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-          gap: 20px;
+          gap: 16px;
         }
-        
+
         .project-card {
-          border: 1px solid #ddd;
-          border-radius: 8px;
-          padding: 20px;
-          background: white;
-          box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        
-        .project-card h2 {
-          margin: 0 0 10px 0;
-          color: #333;
-        }
-        
-        .project-actions {
-          margin-top: 15px;
           display: flex;
-          gap: 10px;
+          flex-direction: column;
+          min-width: 0;
+          padding: 20px 22px 16px;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          background: var(--surface);
+          box-shadow: var(--shadow-sm);
+          overflow-wrap: anywhere;
+          transition: border-color 0.15s, box-shadow 0.15s;
         }
-        
-        .action-button {
-          padding: 6px 12px;
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
+
+        .project-card:hover {
+          border-color: var(--border-strong);
+          box-shadow: var(--shadow-md);
+        }
+
+        .project-card h2 {
+          margin: 0 0 8px;
+          font-size: 17px;
+        }
+
+        .project-card h2 :global(a:hover) {
+          color: var(--accent);
+          text-decoration: none;
+        }
+
+        .project-desc {
+          flex: 1;
+          margin: 0 0 16px;
+          color: var(--text-2);
           font-size: 14px;
         }
-        
-        .edit-button {
-          background: #ff9800;
-          color: white;
+
+        .project-foot {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding-top: 12px;
+          border-top: 1px solid var(--border);
         }
-        
-        .edit-button:hover {
-          background: #f57c00;
+
+        .created {
+          color: var(--text-3);
+          font-size: 12px;
         }
-        
-        .delete-button {
-          background: #f44336;
-          color: white;
-        }
-        
-        .delete-button:hover {
-          background: #d32f2f;
+
+        .project-actions {
+          display: flex;
+          gap: 8px;
         }
       `}</style>
       <ConfirmModal

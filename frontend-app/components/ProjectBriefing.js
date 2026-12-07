@@ -46,45 +46,59 @@ export default function ProjectBriefing({ project, board }) {
       )}
 
       <style jsx>{`
+
         .briefing {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 12px;
-          margin-bottom: 16px;
+          margin-bottom: 20px;
         }
 
         .briefing-panel {
+          --tone: var(--accent);
+          position: relative;
           min-width: 0;
-          padding: 14px 16px;
-          border: 1px solid #ddd;
-          border-top: 3px solid #1976d2;
-          border-radius: 8px;
-          background: white;
-          color: #333;
+          padding: 16px 20px 16px 22px;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          background: var(--surface);
+          box-shadow: var(--shadow-sm);
+          color: var(--text);
           font-size: 14px;
           text-align: left;
+          overflow: hidden;
+        }
+
+        .briefing-panel::before {
+          content: '';
+          position: absolute;
+          inset: 0 auto 0 0;
+          width: 4px;
+          background: var(--tone);
         }
 
         .briefing-priorities {
-          border-top-color: #ef6c00;
+          --tone: var(--st-in-progress);
         }
 
         .briefing-panel h3 {
-          margin: 0 0 8px;
-          font-size: 15px;
-          color: #333;
+          margin: 0 0 10px;
+          color: color-mix(in srgb, var(--tone) 75%, var(--text));
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
         }
 
         .briefing-empty {
           margin: 0;
-          color: #888;
-          font-style: italic;
+          color: var(--text-3);
         }
 
         .briefing-meta {
           grid-column: 1 / -1;
           margin: 0;
-          color: #888;
+          color: var(--text-3);
           font-size: 12px;
           text-align: right;
         }

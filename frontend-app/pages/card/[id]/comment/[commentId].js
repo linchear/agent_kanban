@@ -53,7 +53,7 @@ export default function CommentDetail() {
 
   return (
     <Layout live={live}>
-      <div className="container">
+      <div className="container narrow">
         <Head>
           <title>Comment by {comment.author} - Agent Kanban</title>
         </Head>
@@ -62,11 +62,16 @@ export default function CommentDetail() {
           <Link href={`/card/${id}`}>&larr; {cardTitle}</Link>
         </p>
 
-        <div className="comment-detail">
+        <div className="panel comment-detail">
           <h1>Comment</h1>
-          <p><strong>Author:</strong> {comment.author || 'unknown'}</p>
-          <p><strong>Posted:</strong> {new Date(comment.createdAt).toLocaleString()}</p>
-          <p><strong>Card:</strong> <Link href={`/card/${id}`}>{cardTitle}</Link></p>
+          <dl className="facts">
+            <dt>Author</dt>
+            <dd>{comment.author || 'unknown'}</dd>
+            <dt>Posted</dt>
+            <dd>{new Date(comment.createdAt).toLocaleString()}</dd>
+            <dt>Card</dt>
+            <dd><Link href={`/card/${id}`}>{cardTitle}</Link></dd>
+          </dl>
           <div className="content">{comment.content}</div>
 
           {siblings.length > 1 && (
@@ -78,46 +83,38 @@ export default function CommentDetail() {
         </div>
 
         <style jsx>{`
-          .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-          }
-
-          .crumbs :global(a) {
-            color: #2196F3;
-          }
 
           .comment-detail {
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            padding: 20px 24px;
             overflow-wrap: anywhere;
           }
 
           .comment-detail h1 {
-            text-align: left;
             margin-bottom: 16px;
+            font-size: 22px;
           }
 
-          .comment-detail :global(a) {
-            color: #2196F3;
+          .facts {
+            font-size: 14px;
           }
 
           .content {
-            margin-top: 16px;
-            padding: 16px;
-            background: #f5f5f5;
-            border-radius: 4px;
+            margin-top: 20px;
+            padding: 16px 18px;
+            border-radius: var(--radius);
+            background: var(--surface-sunken);
             white-space: pre-wrap;
           }
 
           .pager {
             display: flex;
             justify-content: space-between;
+            gap: 12px;
             margin-top: 20px;
+            font-size: 14px;
+          }
+
+          .pager :global(a) {
+            color: var(--accent);
           }
         `}</style>
       </div>

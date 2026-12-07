@@ -31,12 +31,12 @@ export default function Markdown({ children, className = '' }) {
 
         .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 {
           margin: 1em 0 0.4em;
-          color: #333;
+          color: var(--text);
           line-height: 1.25;
           text-align: left;
         }
-        .md h1 { font-size: 1.45em; padding-bottom: 0.2em; border-bottom: 1px solid #e0e0e0; }
-        .md h2 { font-size: 1.25em; padding-bottom: 0.15em; border-bottom: 1px solid #eee; }
+        .md h1 { font-size: 1.45em; padding-bottom: 0.2em; border-bottom: 1px solid var(--border); }
+        .md h2 { font-size: 1.25em; padding-bottom: 0.15em; border-bottom: 1px solid var(--border); }
         .md h3 { font-size: 1.1em; }
         .md h4, .md h5, .md h6 { font-size: 1em; }
 
@@ -49,22 +49,22 @@ export default function Markdown({ children, className = '' }) {
         .md li.task-list-item { list-style: none; }
         .md li.task-list-item input { margin: 0 0.45em 0 0; vertical-align: middle; }
 
-        .md a { color: #1976d2; text-decoration: underline; }
+        .md a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
         .md code {
           padding: 0.1em 0.35em;
           border-radius: 4px;
-          background: rgba(33, 150, 243, 0.1);
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          background: var(--accent-soft);
+          font-family: var(--font-mono);
           font-size: 0.9em;
         }
 
         .md pre {
           margin: 0 0 0.8em;
           padding: 10px 12px;
-          border: 1px solid #e0e0e0;
-          border-radius: 6px;
-          background: #fafafa;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-sm);
+          background: var(--surface-sunken);
           overflow-x: auto;
           line-height: 1.4;
         }
@@ -79,8 +79,8 @@ export default function Markdown({ children, className = '' }) {
         .md blockquote {
           margin: 0 0 0.8em;
           padding: 0.1em 0 0.1em 12px;
-          border-left: 4px solid #90caf9;
-          color: #555;
+          border-left: 3px solid var(--accent);
+          color: var(--text-2);
         }
 
         .md table {
@@ -92,15 +92,15 @@ export default function Markdown({ children, className = '' }) {
         }
         .md th, .md td {
           padding: 5px 10px;
-          border: 1px solid #ddd;
+          border: 1px solid var(--border);
           text-align: left;
           vertical-align: top;
         }
-        .md th { background: #f5f5f5; }
+        .md th { background: var(--surface-sunken); font-weight: 600; }
 
-        .md hr { margin: 1em 0; border: 0; border-top: 1px solid #ddd; }
+        .md hr { margin: 1em 0; border: 0; border-top: 1px solid var(--border); }
         .md img { max-width: 100%; height: auto; border-radius: 4px; }
-        .md del { color: #888; }
+        .md del { color: var(--text-3); }
       `}</style>
     </div>
   );
