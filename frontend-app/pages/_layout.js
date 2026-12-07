@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
@@ -10,6 +10,33 @@ const NAV = [
 export default function Layout({ children, live }) {
   const { pathname } = useRouter();
   const isActive = item => item.match.some(m => pathname === m || pathname.startsWith(`${m}/`));
+
+  // The theme lives on <html data-theme>, set before first paint by the script in _document.js.
+  // null until mounted, so the server render and the first client render agree.
+  const [theme, setTheme] = useState(null);
+  useEffect(() => {
+    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+    // Until the user picks a theme, keep following the system setting
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = e => {
+      try {
+        if (window.localStorage.getItem('kanban-theme')) return;
+      } catch (err) { /* storage unavailable: follow the system */ }
+      const next = e.matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      setTheme(next);
+    };
+    media.addEventListener('change', onSystemChange);
+    return () => media.removeEventListener('change', onSystemChange);
+  }, []);
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    setTheme(next);
+    try {
+      window.localStorage.setItem('kanban-theme', next);
+    } catch (err) { /* ignore */ }
+  };
 
   return (
     <div className="app-container">
@@ -33,12 +60,32 @@ export default function Layout({ children, live }) {
               </Link>
             ))}
           </div>
-          {live !== undefined && (
-            <span className={`live ${live ? 'on' : 'off'}`} title={live ? 'Receiving live updates' : 'Reconnecting...'}>
-              <span className="dot" />
-              {live ? 'Live' : 'Reconnecting'}
-            </span>
-          )}
+          <div className="nav-end">
+            {live !== undefined && (
+              <span className={`live ${live ? 'on' : 'off'}`} title={live ? 'Receiving live updates' : 'Reconnecting...'}>
+                <span className="dot" />
+                {live ? 'Live' : 'Reconnecting'}
+              </span>
+            )}
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? (
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+                </svg>
+              )}
+            </button>
+          </div>
         </nav>
       </header>
 
@@ -134,8 +181,35 @@ export default function Layout({ children, live }) {
           color: var(--accent);
         }
 
-        .live {
+        .nav-end {
           margin-left: auto;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .theme-toggle {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 32px;
+          height: 32px;
+          padding: 0;
+          border: 1px solid var(--border);
+          border-radius: 50%;
+          background: transparent;
+          color: var(--text-2);
+          cursor: pointer;
+          transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        .theme-toggle:hover {
+          background: var(--surface-sunken);
+          border-color: var(--border-strong);
+          color: var(--text);
+        }
+
+        .live {
           display: inline-flex;
           align-items: center;
           gap: 7px;

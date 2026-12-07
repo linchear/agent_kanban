@@ -9,6 +9,7 @@ import Markdown from '../../components/Markdown';
 import { titleFor } from '../../components/markdownText';
 import { API } from '../../lib/config';
 import { STATUSES, statusKey, statusLabel } from '../../lib/status';
+import { formatDateTime } from '../../lib/dates';
 
 export default function CardDetail() {
   const router = useRouter();
@@ -206,9 +207,9 @@ export default function CardDetail() {
                 </>
               )}
               <dt>Created</dt>
-              <dd>{new Date(card.createdAt).toLocaleString()}</dd>
+              <dd>{formatDateTime(card.createdAt)}</dd>
               <dt>Updated</dt>
-              <dd>{new Date(card.updatedAt).toLocaleString()}</dd>
+              <dd>{formatDateTime(card.updatedAt)}</dd>
             </dl>
 
             <h2 className="section-label">Description</h2>
@@ -246,7 +247,7 @@ export default function CardDetail() {
                 <Link href={`/card/${card.id}/comment/${cm.id}`} className="comment-link">
                   <span className="comment-meta">
                     <strong>{cm.author || 'unknown'}</strong>
-                    <span>{new Date(cm.createdAt).toLocaleString()}</span>
+                    <span>{formatDateTime(cm.createdAt)}</span>
                   </span>
                   <span className="comment-text">
                     {cm.content && cm.content.length > 200 ? `${cm.content.slice(0, 200).trimEnd()}...` : cm.content}
