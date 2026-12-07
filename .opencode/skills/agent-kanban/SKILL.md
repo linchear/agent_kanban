@@ -8,7 +8,7 @@ description: Track work on the Agent Kanban board (cards, projects, categories, 
 ## Overview
 This skill lets agents create, update and query cards and projects on the Agent Kanban board. Agents should keep track of features and tasks on the board as they work.
 
-The API base URL is `http://localhost:8080` (override with `KANBAN_URL`).
+The board is hosted at `http://hermes:3000`, which is the default API base URL (override with `KANBAN_URL`). Humans view it at `http://hermes:3000/kanban`; `http://hermes:3000/` is a short plain-text guide to the API.
 
 ## Quick start (use the helper scripts)
 
@@ -16,7 +16,6 @@ Prefer the bundled scripts over hand-written `curl`: they build the JSON correct
 
 ```bash
 S=.opencode/skills/agent-kanban/scripts
-$S/start-backend.sh                 # starts the backend if it isn't running (idempotent)
 $S/kanban.py projects               # 1. find the project ID
 $S/kanban.py categories 1           # 2. see existing categories so you can reuse them
 $S/kanban.py create --project 1 --title "Add login page" \
@@ -48,7 +47,8 @@ Tips:
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
 - Default project: `create` and `categories` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project.
-- If you get "Cannot reach the Kanban API", run `scripts/start-backend.sh`. It finds the Agent Kanban repo via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`.
+- If you get "Cannot reach the Kanban API", the hosted server is down or restarting (it takes about a minute to boot): retry, then tell the user. Do not start a local backend as a substitute; it has a different database.
+- Local development only: set `KANBAN_URL=http://localhost:8080` and run `scripts/start-backend.sh` to start a backend from the Agent Kanban repo (found via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`).
 
 Fuller documentation (data model, limits, error codes) is in [AgentSkill.md](AgentSkill.md). Runnable sample scripts in `curl`, Python and Node are in `.opencode/skills/agent-kanban/examples/`.
 

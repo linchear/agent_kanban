@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Start the Agent Kanban backend in the background if it is not already running.
+# Start a *local* Agent Kanban backend in the background if it is not already running.
+#
+# The board is normally hosted at http://hermes:3000 and needs no starting: with KANBAN_URL unset or
+# pointing at another machine, this script only reports whether that server answers. To run a local
+# backend instead, set KANBAN_URL=http://localhost:8080 for this script and for kanban.py.
 #
 # Usage: start-backend.sh [--dry-run] [project-root]   (log: <project-root>/target/backend.log)
 #
@@ -14,7 +18,20 @@ if [ "${1:-}" = "--dry-run" ]; then
   shift
 fi
 
-URL="${KANBAN_URL:-http://localhost:8080}"
+URL="${KANBAN_URL:-http://hermes:3000}"
+URL="${URL%/}"
+case "$URL" in
+  http://localhost*|http://127.0.0.1*|http://\[::1\]*) ;;
+  *)
+    if curl -fs -m 10 -o /dev/null "$URL/api/projects"; then
+      echo "Board is hosted at $URL and is up; nothing to start"
+      exit 0
+    fi
+    echo "The hosted board at $URL is not answering (it may be restarting; retry in a minute)." >&2
+    echo "For a local backend instead: KANBAN_URL=http://localhost:8080 $0" >&2
+    exit 1
+    ;;
+esac
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-${KANBAN_HOME:-$(cd "$HERE/../../../.." && pwd)}}"
 if [ ! -f "$ROOT/pom.xml" ] || ! grep -q "agent-kanban" "$ROOT/pom.xml"; then

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full card lifecycle with plain curl + jq. Usage: curl_workflow.sh [project-id]
 set -euo pipefail
-API="${KANBAN_URL:-http://localhost:8080}"
+API="${KANBAN_URL:-http://hermes:3000}"
 PROJECT="${1:-1}"
 JSON='Content-Type: application/json'
 

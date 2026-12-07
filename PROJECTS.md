@@ -3,7 +3,7 @@
 This document contains information about projects in the Agent Kanban system.
 
 This project name is `agent-kanban`
-The project API end point is at `http://localhost:8080`
+The project API end point is at `http://hermes:3000` (the hosted board; humans view it at `http://hermes:3000/kanban`)
 
 ## Available Projects
 

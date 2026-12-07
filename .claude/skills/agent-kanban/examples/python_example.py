@@ -5,7 +5,7 @@ import os
 import urllib.error
 import urllib.request
 
-API = os.environ.get("KANBAN_URL", "http://localhost:8080")
+API = os.environ.get("KANBAN_URL", "http://hermes:3000")
 
 
 def call(method, path, body=None, text=False):

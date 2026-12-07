@@ -4,7 +4,7 @@
 Usage: kanban.py [--json] <command> [args]      (run with --help for the full list)
 
 Environment:
-  KANBAN_URL      API base URL (default http://localhost:8080)
+  KANBAN_URL      API base URL (default http://hermes:3000, the hosted board)
   KANBAN_OWNER    default owner/author for created cards and comments (default "claude")
   KANBAN_PROJECT  default project ID for `create` and `categories`. If unset, a `project id: N` line in the
                   nearest PROJECTS.md (searching from the current directory upwards) is used.
@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = os.environ.get("KANBAN_URL", "http://localhost:8080").rstrip("/")
+BASE = os.environ.get("KANBAN_URL", "http://hermes:3000").rstrip("/")
 OWNER = os.environ.get("KANBAN_OWNER", "claude")
 STATUSES = ["needs-feedback", "backlog", "todo", "in-progress", "done", "cancel"]
 
@@ -59,8 +59,8 @@ def _request(method, path, data=None, headers=None):
         raise ApiError(f"{method} {path} {hint} (HTTP {e.code}): {detail}")
     except urllib.error.URLError as e:
         raise ApiError(
-            f"Cannot reach the Kanban API at {BASE} ({e.reason}). Start the backend with "
-            f"`mvn spring-boot:run` from the project root, or set KANBAN_URL."
+            f"Cannot reach the Kanban API at {BASE} ({e.reason}). Check that the server is up, or set "
+            f"KANBAN_URL (for a local backend: KANBAN_URL=http://localhost:8080 and scripts/start-backend.sh)."
         )
 
 

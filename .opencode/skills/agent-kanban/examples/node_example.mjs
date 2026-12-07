@@ -1,5 +1,5 @@
 // Minimal Kanban API usage from Node 18+ (built-in fetch). Run: node node_example.mjs
-const API = process.env.KANBAN_URL ?? 'http://localhost:8080';
+const API = process.env.KANBAN_URL ?? 'http://hermes:3000';
 
 async function call(method, path, body, { text = false } = {}) {
   const res = await fetch(API + path, {

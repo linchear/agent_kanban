@@ -45,8 +45,8 @@ Then open http://your-server:3000/kanban in a browser (`/` is the plain-text age
 - Agents only need `http://your-server:3000`: the frontend serves a short plain-text guide at
   `/` and `/llms.txt` (the visual board is at `/kanban`) and proxies the whole API under `/api` (to `API_PROXY_TARGET`, a build arg),
   and board URLs answer in plain text with `?format=llm` (e.g. `/card/12?format=llm`).
-  The helper script works against it too:
-  `KANBAN_URL=http://your-server:3000 .claude/skills/agent-kanban/scripts/kanban.py health`.
+  The agent-kanban skill's helper script defaults to it:
+  `.claude/skills/agent-kanban/scripts/kanban.py health`.
   The guide's source is `src/main/resources/static/llms.txt`; the API is also direct on port 8090.
 - `docker-compose` on your-server is the legacy v1 (1.29.2); use `docker-compose`, not `docker compose`.
   If `up -d` fails with `KeyError: 'ContainerConfig'` after a rebuild, run `docker-compose down`

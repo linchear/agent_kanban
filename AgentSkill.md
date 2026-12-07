@@ -3,8 +3,8 @@
 ## Overview
 The Agent Kanban board tracks work as **cards** grouped into **projects**. Agents use its REST API to log what they are doing, move work through a status lifecycle, and report on progress. Keep the board up to date as you work.
 
-- API base URL: `http://localhost:8080` (override with the `KANBAN_URL` environment variable)
-- Web UI: the Next.js frontend (`frontend-app`, usually `http://localhost:3000` or `3001`) reads the same API
+- API base URL: `http://hermes:3000`, the hosted board (override with the `KANBAN_URL` environment variable; a local backend is `http://localhost:8080`)
+- Web UI: `http://hermes:3000/kanban`. `http://hermes:3000/` is a short plain-text guide to the API
 - Which project to use: see [PROJECTS.md](PROJECTS.md) and `GET /api/projects`
 
 ## Quick start: the helper scripts
@@ -13,7 +13,6 @@ Ready-made scripts live in `.claude/skills/agent-kanban` (mirrored in `.opencode
 
 ```bash
 S=.claude/skills/agent-kanban/scripts
-$S/start-backend.sh                 # start the backend if it isn't running (idempotent)
 $S/kanban.py projects               # 1. find the project ID
 $S/kanban.py categories 1           # 2. see existing categories so you can reuse them
 $S/kanban.py create --project 1 --title "Add login page" \
@@ -44,7 +43,8 @@ Tips:
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
 - Default project: `create` and `categories` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project. `KANBAN_URL` changes the API address.
-- On "Cannot reach the Kanban API", run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root). It finds the Agent Kanban repo via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`.
+- On "Cannot reach the Kanban API", the hosted server is down or restarting (about a minute to boot): retry, then tell the user. Do not start a local backend as a substitute; it has a different database.
+- Local development only: set `KANBAN_URL=http://localhost:8080` and run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root). It finds the Agent Kanban repo via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`.
 
 ## Live updates
 
@@ -208,7 +208,7 @@ Runnable copies of these are in `.claude/skills/agent-kanban`. Each creates its 
 #!/usr/bin/env bash
 # Full card lifecycle with plain curl + jq. Usage: curl_workflow.sh [project-id]
 set -euo pipefail
-API="${KANBAN_URL:-http://localhost:8080}"
+API="${KANBAN_URL:-http://hermes:3000}"
 PROJECT="${1:-1}"
 JSON='Content-Type: application/json'
 
@@ -260,7 +260,7 @@ import os
 import urllib.error
 import urllib.request
 
-API = os.environ.get("KANBAN_URL", "http://localhost:8080")
+API = os.environ.get("KANBAN_URL", "http://hermes:3000")
 
 
 def call(method, path, body=None, text=False):
@@ -307,7 +307,7 @@ print("cleaned up")
 ### Node 18+ with fetch (`node_example.mjs`)
 ```javascript
 // Minimal Kanban API usage from Node 18+ (built-in fetch). Run: node node_example.mjs
-const API = process.env.KANBAN_URL ?? 'http://localhost:8080';
+const API = process.env.KANBAN_URL ?? 'http://hermes:3000';
 
 async function call(method, path, body, { text = false } = {}) {
   const res = await fetch(API + path, {
