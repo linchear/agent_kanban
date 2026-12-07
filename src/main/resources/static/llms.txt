@@ -47,18 +47,29 @@ summarize or prioritize a project (or all projects), or what to work on next:
 1. Read every outstanding card: GET /api/cards?projectId=1&open=true&format=llm
    (leave out projectId for all projects; GET /api/cards/12?format=llm for the
    full text of one). Finished cards: GET /api/cards?projectId=1&status=done.
-2. Write the summary as an executive summary: short markdown for a human who
-   has not looked at the board and has a minute to read it.
-   - Open with the bottom line in one or two sentences: the overall state of
-     the work (moving, stalled, blocked) and the most important thing to know.
-   - Then at most 3-5 short bullets of what matters: notable progress since the
-     last summary, what is in flight, and risks or decisions needed from the
-     human (needs-feedback cards and their question).
-   - Stay high-level: themes and outcomes, not a card-by-card list or a status
-     log. No headings.
+2. Write the summary as an executive summary: the way a manager would brief
+   their VP on where things are. The VP has a minute, never looks at the kanban
+   board and does not care about it; they want to know what the features are
+   and where the project sits: what the product can do now, what is being
+   built, how close it is to a release, and any risk or decision needed.
+     Good: "A new button is being added to the main menu."
+           "Skating speed in the hockey game has been tweaked."
+           "The app is feature-complete; the first store upload is next."
+     Bad:  "12 cards are in progress and 55 in the backlog."
+           "#15 moved to done."  "The branch is 91 commits ahead of main."
+   Leave out the board and the mechanics of the work: card numbers and links,
+   counts, lanes, statuses, branches, commits, file names.
+   - Open with the bottom line in one or two sentences: where the project sits
+     and the most important thing to know.
+   - Then at most 3-5 short bullets: features that landed, features under way,
+     the release coming up, and any risk or decision (say what it is about and
+     what it holds up). For all projects, one bullet per project.
+   - Read card descriptions so you can name the actual feature or fix. No
+     headings.
 3. Write the priorities: a numbered list, most important first (about 3-5), each
-   with the card and a one-line reason. Lead with what to work on next; decisions
-   waiting on the human usually come first. Link cards as [#12](/card/12).
+   naming the feature, fix or release (with its card) and a one-line reason.
+   Lead with what to work on next; decisions waiting on the human usually come
+   first. Link cards here (not in the summary) as [#12](/card/12).
 4. Save them (only the fields you send change; a blank value clears one):
   curl -X PUT $BASE/api/projects/1/summary -H 'Content-Type: application/json' \
     -d '{"summary":"Bottom line in a sentence or two.\n\n- key point\n- key point","priorities":"1. ...","author":"agent-name"}'

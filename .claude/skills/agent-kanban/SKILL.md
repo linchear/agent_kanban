@@ -75,7 +75,7 @@ $S/kanban.py status 15 in-progress    # resume
 
 ## Summarize and prioritize a project
 
-The board shows two panels above the lanes, written by agents and read by the human: **Summary** (an executive summary of where the work stands) and **Suggested Priorities** (what to work on next). There is one pair per project, and one for the whole board, shown when "All projects" is selected. When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh that project's pair; when they ask about **all projects** or the whole board, refresh the board-wide pair with `--all`:
+The board shows two panels above the lanes, written by agents and read by the human: **Summary** (an executive summary, as a manager would brief a VP: what the features are and where the project sits) and **Suggested Priorities** (what to work on next). There is one pair per project, and one for the whole board, shown when "All projects" is selected. When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh that project's pair; when they ask about **all projects** or the whole board, refresh the board-wide pair with `--all`:
 
 ```bash
 S=~/.claude/skills/agent-kanban/scripts
@@ -91,17 +91,20 @@ $S/kanban.py summarize --all --summary @summary.md --priorities @priorities.md
 ```
 
 1. Work out the project (see "Which project" below) and read **all** its outstanding cards with `cards --open`; open the ones you need with `show`. Don't summarize from memory or from the previous summary.
-2. Write the **summary** as an **executive summary**, for someone who has not looked at the board and has a minute to read it:
-   - Open with the bottom line in one or two sentences: the overall state of the work (moving, stalled, blocked) and the most important thing to know.
-   - Follow with at most 3-5 short bullets of what matters: notable progress since the last summary, what is in flight, and risks or decisions needed from the human (`needs-feedback` cards and their question).
-   - Stay high-level: themes and outcomes, not a card-by-card list or a status log. No headings. Leave out anything the reader would not act on or care about.
-3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Decisions waiting on the human usually come first, since only they can clear them. Start with your single recommendation for what to do next.
+2. Write the **summary** as an **executive summary**: write it the way a manager would brief their VP on where things are. The VP has a minute, never looks at the kanban board and does not care about it; they want to know **what the features are and where the project sits**.
+   - Say what the product can do now, what is being built, how far along it is (how close to a release) and anything at risk or needing their decision.
+   - Good: "A new button is being added to the main menu." "Skating speed in the hockey game has been tweaked." "The app is feature-complete and in release prep; the first store upload is next."
+   - Bad: "12 cards are in progress and 55 in the backlog." "#15 moved to done." "The branch is 91 commits ahead of main." Leave out everything about the board and the mechanics of the work: card numbers and links, counts, lanes, statuses, branches, commits, file names.
+   - Open with the bottom line in one or two sentences: where the project sits and the most important thing to know.
+   - Follow with at most 3-5 short bullets: features that have landed, features under way, the release coming up, and any risk or decision (say what the decision is about and what it holds up).
+   - Read the cards' descriptions (`show`) so you can name the actual feature or fix; a card title alone is often not enough. No headings. Leave out anything a VP would not act on or care about.
+3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the feature, fix or release (with its card) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Decisions waiting on the human usually come first, since only they can clear them. Start with your single recommendation for what to do next.
 4. Save both with `summarize` (text, `@file`, or `-` for stdin; write the files in a temp directory, not the repo). Only the fields you pass change; a blank value clears one.
 5. Tell the user the same thing in your reply: the executive summary and your recommendation for what to work on next.
 
-For **all projects** (`--all`) the format is the same, but give the bottom line for the board as a whole, name the project on every bullet and priority, cover each project that has outstanding work, and rank the priorities across projects. It is separate from the per-project pairs: writing one does not change the other.
+For **all projects** (`--all`) the format is the same, but give the bottom line across all projects, use one bullet per project (so it may run past five), name the project on every bullet and priority, cover each project that has outstanding work, and rank the priorities across projects. It is separate from the per-project pairs: writing one does not change the other.
 
-Both fields are GitHub-flavoured markdown, max 10,000 characters each, but keep them short: they sit above the board. Link cards as `[#15](/card/15)` so the reader can click through. Write for the human, not for agents: no IDs without a title, no API talk. The board notes who wrote the briefing and when, so don't add a date yourself. Rewrite it whenever the user asks again; it is not updated automatically as cards move.
+Both fields are GitHub-flavoured markdown, max 10,000 characters each, but keep them short: they sit above the board. In the **priorities** (not the summary), link cards as `[#15](/card/15)` so the reader can click through, and never give an ID without saying what it is. Write for the human, not for agents: no API talk. The board notes who wrote the briefing and when, so don't add a date yourself. Rewrite it whenever the user asks again; it is not updated automatically as cards move.
 
 ## LLM-friendly output (`?format=llm`)
 
