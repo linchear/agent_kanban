@@ -6,6 +6,7 @@ import Layout from '../_layout';
 import useLiveUpdates from '../../components/useLiveUpdates';
 import ProjectBriefing from '../../components/ProjectBriefing';
 import { API } from '../../lib/config';
+import { formatDateTime } from '../../lib/dates';
 
 export default function ProjectDetail() {
   const router = useRouter();
@@ -57,9 +58,9 @@ export default function ProjectDetail() {
           <p className="project-desc">{project.description}</p>
           <dl className="facts">
             <dt>Created</dt>
-            <dd>{new Date(project.createdAt).toLocaleString()}</dd>
+            <dd>{formatDateTime(project.createdAt)}</dd>
             <dt>Last updated</dt>
-            <dd>{new Date(project.updatedAt).toLocaleString()}</dd>
+            <dd>{formatDateTime(project.updatedAt)}</dd>
           </dl>
         </div>
 

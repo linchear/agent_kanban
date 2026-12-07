@@ -1,5 +1,6 @@
 import React from 'react';
 import Markdown from './Markdown';
+import { parseTimestamp } from '../lib/dates';
 
 /**
  * The briefing for the human reader, shown above the board: a summary of the outstanding work and the
@@ -14,7 +15,7 @@ export default function ProjectBriefing({ project, board }) {
   const summaryAuthor = project ? project.summaryAuthor : board.author;
   const summaryUpdatedAt = project ? project.summaryUpdatedAt : board.updatedAt;
   const scope = project ? 'this project' : 'all projects';
-  const updated = summaryUpdatedAt ? new Date(summaryUpdatedAt) : null;
+  const updated = parseTimestamp(summaryUpdatedAt);
 
   return (
     <section className="briefing" aria-label={`Summary and suggested priorities for ${project ? project.name : 'all projects'}`}>
@@ -41,7 +42,7 @@ export default function ProjectBriefing({ project, board }) {
       {updated && (
         <p className="briefing-meta">
           Written{summaryAuthor ? ` by ${summaryAuthor}` : ''} on{' '}
-          <time dateTime={summaryUpdatedAt}>{updated.toLocaleString()}</time>. Cards may have changed since.
+          <time dateTime={updated.toISOString()}>{updated.toLocaleString()}</time>. Cards may have changed since.
         </p>
       )}
 

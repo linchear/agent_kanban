@@ -6,6 +6,7 @@ import Layout from '../../../_layout';
 import useLiveUpdates from '../../../../components/useLiveUpdates';
 import { titleFor } from '../../../../components/markdownText';
 import { API } from '../../../../lib/config';
+import { formatDateTime } from '../../../../lib/dates';
 
 export default function CommentDetail() {
   const router = useRouter();
@@ -68,7 +69,7 @@ export default function CommentDetail() {
             <dt>Author</dt>
             <dd>{comment.author || 'unknown'}</dd>
             <dt>Posted</dt>
-            <dd>{new Date(comment.createdAt).toLocaleString()}</dd>
+            <dd>{formatDateTime(comment.createdAt)}</dd>
             <dt>Card</dt>
             <dd><Link href={`/card/${id}`}>{cardTitle}</Link></dd>
           </dl>

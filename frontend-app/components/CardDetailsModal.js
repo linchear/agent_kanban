@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Markdown from './Markdown';
 import { titleFor } from './markdownText';
 import { statusKey, statusLabel } from '../lib/status';
+import { formatDateTime } from '../lib/dates';
 
 /**
  * Pop-up with the full details of a card (all text, relationships and comments).
@@ -54,9 +55,9 @@ export default function CardDetailsModal({ card, cards = [], projects = [], onCl
             </>
           )}
           <dt>Created</dt>
-          <dd>{card.createdAt ? new Date(card.createdAt).toLocaleString() : '-'}</dd>
+          <dd>{formatDateTime(card.createdAt)}</dd>
           <dt>Updated</dt>
-          <dd>{card.updatedAt ? new Date(card.updatedAt).toLocaleString() : '-'}</dd>
+          <dd>{formatDateTime(card.updatedAt)}</dd>
         </dl>
 
         <h3>Description</h3>
@@ -87,7 +88,7 @@ export default function CardDetailsModal({ card, cards = [], projects = [], onCl
               <li key={cm.id}>
                 <div className="meta">
                   <strong>{cm.author || 'unknown'}</strong>
-                  <span>{cm.createdAt ? new Date(cm.createdAt).toLocaleString() : ''}</span>
+                  <span>{formatDateTime(cm.createdAt, '')}</span>
                 </div>
                 <div className="comment-text">{cm.content}</div>
               </li>

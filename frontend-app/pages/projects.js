@@ -5,6 +5,7 @@ import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
 import ConfirmModal from '../components/ConfirmModal';
 import { API } from '../lib/config';
+import { formatDate } from '../lib/dates';
 
 export default function Projects() {
   const [projects, setProjects] = useState([]);
@@ -224,7 +225,7 @@ export default function Projects() {
                 </h2>
                 <p className="project-desc">{project.description}</p>
                 <div className="project-foot">
-                  <span className="created">Created {new Date(project.createdAt).toLocaleDateString()}</span>
+                  <span className="created">Created {formatDate(project.createdAt)}</span>
                   <div className="project-actions">
                     <button onClick={() => startEdit(project)} className="btn small">
                       Edit
