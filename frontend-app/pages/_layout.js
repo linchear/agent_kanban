@@ -6,7 +6,7 @@ export default function Layout({ children, live }) {
     <div className="app-container">
       <header className="header">
         <nav className="navigation">
-          <Link href="/">Dashboard</Link>
+          <Link href="/kanban">Dashboard</Link>
           <Link href="/projects">Projects</Link>
           {live !== undefined && (
             <span className={`live ${live ? 'on' : 'off'}`} title={live ? 'Receiving live updates' : 'Reconnecting...'}>

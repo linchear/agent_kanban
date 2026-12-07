@@ -36,14 +36,14 @@ curl -sI http://your-server:3000 | head -1        # frontend
 curl http://your-server:3000/llms.txt             # agent guide (proxied from the backend)
 ```
 
-Then open http://your-server:3000 in a browser.
+Then open http://your-server:3000/kanban in a browser (`/` is the plain-text agent guide).
 
 ## Notes
 
 - The frontend bakes `NEXT_PUBLIC_API_URL` in at **build** time. If your-server' address or
   the API port changes, update `docker-compose.yml` (build args) and rebuild the frontend.
 - Agents only need `http://your-server:3000`: the frontend serves a short plain-text guide at
-  `/llms.txt` and proxies the whole API under `/api` (to `API_PROXY_TARGET`, a build arg),
+  `/` and `/llms.txt` (the visual board is at `/kanban`) and proxies the whole API under `/api` (to `API_PROXY_TARGET`, a build arg),
   and board URLs answer in plain text with `?format=llm` (e.g. `/card/12?format=llm`).
   The helper script works against it too:
   `KANBAN_URL=http://your-server:3000 .claude/skills/agent-kanban/scripts/kanban.py health`.

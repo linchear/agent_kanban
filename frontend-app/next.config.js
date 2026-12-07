@@ -10,7 +10,9 @@ module.exports = {
       // Board page URLs with ?format=llm answer with the API's plain-text rendering,
       // so an agent handed a link to a card or project can read it directly.
       beforeFiles: [
-        { source: '/', has: wantsLlm, destination: `${BACKEND}/api/cards` },
+        // The site root is the plain-text agent guide; the visual board lives at /kanban.
+        { source: '/', destination: `${BACKEND}/llms.txt` },
+        { source: '/kanban', has: wantsLlm, destination: `${BACKEND}/api/cards` },
         { source: '/projects', has: wantsLlm, destination: `${BACKEND}/api/projects` },
         { source: '/project/:id', has: wantsLlm, destination: `${BACKEND}/api/projects/:id/categories` },
         { source: '/card/:id', has: wantsLlm, destination: `${BACKEND}/api/cards/:id` },

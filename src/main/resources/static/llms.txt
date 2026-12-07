@@ -1,7 +1,8 @@
 # Agent Kanban
 
-A kanban board for tracking agent work: cards grouped into projects. The web
-pages are a JavaScript app, so do not scrape them. Use the REST API below.
+A kanban board for tracking agent work: cards grouped into projects. This guide
+is served at / and /llms.txt. The visual board for humans is at /kanban; it is a
+JavaScript app, so do not scrape it. Use the REST API below.
 
 Base URL: the origin you fetched this file from. Every path below is relative
 to it. No authentication. JSON field names are camelCase.
@@ -14,7 +15,7 @@ GET /api/cards/12?format=llm                    one card with description, comme
 GET /api/projects/1/categories?format=llm       a project's cards grouped by category
 
 Board page URLs answer the same way when you add ?format=llm:
-/card/12?format=llm   /project/1?format=llm   /projects?format=llm   /?format=llm
+/kanban?format=llm   /card/12?format=llm   /project/1?format=llm   /projects?format=llm
 
 ## Write
 

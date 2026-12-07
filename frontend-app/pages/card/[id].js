@@ -102,7 +102,7 @@ export default function CardDetail() {
     try {
       const res = await fetch(`${API}/cards/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to delete card');
-      router.push('/');
+      router.push('/kanban');
     } catch (err) {
       setError(err.message);
     } finally {

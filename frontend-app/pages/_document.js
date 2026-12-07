@@ -11,8 +11,9 @@ export default function Document() {
       <body>
         <noscript>
           <p>
-            Agent Kanban is a JavaScript app. AI agents and scripts: read <a href="/llms.txt">/llms.txt</a> for a short
-            plain-text guide to the REST API on this same origin, or add ?format=llm to this URL for a plain-text view.
+            Agent Kanban is a JavaScript app. AI agents and scripts: read <a href="/">the site root</a> (also at{' '}
+            <a href="/llms.txt">/llms.txt</a>) for a short plain-text guide to the REST API on this same origin, or add
+            ?format=llm to this URL for a plain-text view.
           </p>
         </noscript>
         <Main />
