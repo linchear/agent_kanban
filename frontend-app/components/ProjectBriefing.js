@@ -1,0 +1,95 @@
+import React from 'react';
+import Markdown from './Markdown';
+
+/**
+ * The project's briefing for the human reader, shown above its board: a summary of the outstanding
+ * work and the suggested priorities. Both are markdown written by an agent through
+ * PUT /api/projects/{id}/summary (ask your agent to "summarize" or "prioritize" the project).
+ */
+export default function ProjectBriefing({ project }) {
+  if (!project) return null;
+  const { summary, priorities, summaryAuthor, summaryUpdatedAt } = project;
+  const updated = summaryUpdatedAt ? new Date(summaryUpdatedAt) : null;
+
+  return (
+    <section className="briefing" aria-label={`Summary and suggested priorities for ${project.name}`}>
+      <div className="briefing-panel briefing-summary">
+        <h3>Summary</h3>
+        {summary ? (
+          <Markdown>{summary}</Markdown>
+        ) : (
+          <p className="briefing-empty">
+            No summary yet. Ask your agent to &ldquo;summarize this project&rdquo;.
+          </p>
+        )}
+      </div>
+      <div className="briefing-panel briefing-priorities">
+        <h3>Suggested Priorities</h3>
+        {priorities ? (
+          <Markdown>{priorities}</Markdown>
+        ) : (
+          <p className="briefing-empty">
+            No priorities yet. Ask your agent to &ldquo;prioritize this project&rdquo;.
+          </p>
+        )}
+      </div>
+      {updated && (
+        <p className="briefing-meta">
+          Written{summaryAuthor ? ` by ${summaryAuthor}` : ''} on{' '}
+          <time dateTime={summaryUpdatedAt}>{updated.toLocaleString()}</time>. Cards may have changed since.
+        </p>
+      )}
+
+      <style jsx>{`
+        .briefing {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+          margin-bottom: 16px;
+        }
+
+        .briefing-panel {
+          min-width: 0;
+          padding: 14px 16px;
+          border: 1px solid #ddd;
+          border-top: 3px solid #1976d2;
+          border-radius: 8px;
+          background: white;
+          color: #333;
+          font-size: 14px;
+          text-align: left;
+        }
+
+        .briefing-priorities {
+          border-top-color: #ef6c00;
+        }
+
+        .briefing-panel h3 {
+          margin: 0 0 8px;
+          font-size: 15px;
+          color: #333;
+        }
+
+        .briefing-empty {
+          margin: 0;
+          color: #888;
+          font-style: italic;
+        }
+
+        .briefing-meta {
+          grid-column: 1 / -1;
+          margin: 0;
+          color: #888;
+          font-size: 12px;
+          text-align: right;
+        }
+
+        @media (max-width: 768px) {
+          .briefing {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+    </section>
+  );
+}

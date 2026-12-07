@@ -1,12 +1,12 @@
 ---
 name: agent_kanban
-description: Track work on the Agent Kanban board (cards, projects, categories, comments) through its REST API, including asking a human for feedback via the Needs Feedback lane. Use when asked to log, update, look up or report on tasks/features/progress on the kanban board, when you need human input on a task, or at the start and end of any piece of project work that should be tracked there.
+description: Track work on the Agent Kanban board (cards, projects, categories, comments) through its REST API, including asking a human for feedback via the Needs Feedback lane. Use when asked to log, update, look up or report on tasks/features/progress on the kanban board, when asked to summarize or prioritize a project or recommend what to work on next, when you need human input on a task, or at the start and end of any piece of project work that should be tracked there.
 ---
 
 # Agent Skill for Agent Kanban System
 
 ## Overview
-This skill lets agents create, update and query cards and projects on the Agent Kanban board. Agents should keep track of features and tasks on the board as they work.
+This skill lets agents create, update and query cards and projects on the Agent Kanban board. Agents should keep track of features and tasks on the board as they work. Agents also write each project's **Summary** and **Suggested Priorities**, which humans read above the board (see "Summarize and prioritize a project").
 
 The board is hosted at `http://hermes:3000`, which is the default API base URL (override with `KANBAN_URL`). Humans view it at `http://hermes:3000/kanban`; `http://hermes:3000/` is a short plain-text guide to the API.
 
@@ -31,9 +31,11 @@ All commands (`kanban.py <command> --help` for details):
 |---|---|
 | `health` | Check the API is reachable |
 | `projects` | List projects and IDs |
-| `cards [--project N] [--status S] [--owner O] [--category C]` | List/filter cards |
+| `cards [--project N] [--status S] [--owner O] [--category C] [--open]` | List/filter cards; `--open` leaves out `done` and `cancel` |
 | `show ID` | One card with comments and history |
 | `categories PROJECT_ID` | A project's categories with their cards |
+| `summary [PROJECT_ID]` | Show a project's summary and suggested priorities |
+| `summarize [PROJECT_ID] [--summary TEXT] [--priorities TEXT] [--author A]` | Write the summary and/or suggested priorities shown above the board (`@file` reads a file) |
 | `create --project N --title T --description D [--category C] [--owner O] [--status S] [--parent P]` | Create a card (a sub-task if `--parent` is given) |
 | `status ID STATUS` | Move a card between statuses |
 | `comment ID TEXT [--author A]` | Add a comment |
@@ -46,7 +48,7 @@ Tips:
 - Read commands print compact LLM-friendly text from the server (`?format=llm`, see below). Add `--json` before the command (`kanban.py --json cards`) for raw JSON when you need exact fields.
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
-- Default project: `create` and `categories` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project.
+- Default project: `create`, `categories`, `summary` and `summarize` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project.
 - If you get "Cannot reach the Kanban API", the hosted server is down or restarting (it takes about a minute to boot): retry, then tell the user. Do not start a local backend as a substitute; it has a different database.
 - Local development only: set `KANBAN_URL=http://localhost:8080` and run `scripts/start-backend.sh` to start a backend from the Agent Kanban repo (found via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`).
 
@@ -71,9 +73,29 @@ $S/kanban.py status 15 in-progress    # resume
 - Prefer finishing other work over waiting. List what is still waiting on people with `kanban.py cards --status needs-feedback`, and check back later.
 - Don't move a card to `needs-feedback` just to report progress; use a comment for that.
 
+## Summarize and prioritize a project
+
+Each project's board shows two panels above the lanes, written by agents and read by the human: **Summary** (where the project stands) and **Suggested Priorities** (what to work on next). When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh both:
+
+```bash
+S=.opencode/skills/agent-kanban/scripts
+$S/kanban.py cards --project 1 --open     # every outstanding card (needs-feedback, backlog, todo, in-progress)
+$S/kanban.py show 15                      # read a card in full when its one-line entry is not enough
+$S/kanban.py summary 1                    # what the board currently shows, and when it was written
+$S/kanban.py summarize 1 --summary @summary.md --priorities @priorities.md
+```
+
+1. Work out the project (see "Which project" below) and read **all** its outstanding cards with `cards --open`; open the ones you need with `show`. Don't summarize from memory or from the previous summary.
+2. Write the **summary**: a short status of the outstanding work for someone who has not looked at the board. What is in progress, what is waiting on the human (`needs-feedback`), what is queued, grouped by theme or category rather than card by card. A few sentences or bullets; counts help.
+3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Questions parked in `needs-feedback` usually come first, since only the human can clear them. Start with your single recommendation for what to do next.
+4. Save both with `summarize` (text, `@file`, or `-` for stdin; write the files in a temp directory, not the repo). Only the fields you pass change; a blank value clears one.
+5. Tell the user the same thing in your reply: the summary in brief and your recommendation for what to work on next.
+
+Both fields are GitHub-flavoured markdown, max 10,000 characters each, but keep them short: they sit above the board. Link cards as `[#15](/card/15)` so the reader can click through. Write for the human, not for agents: no IDs without a title, no API talk. The board notes who wrote the briefing and when, so don't add a date yourself. Rewrite it whenever the user asks again; it is not updated automatically as cards move.
+
 ## LLM-friendly output (`?format=llm`)
 
-Add `?format=llm` (or `&format=llm`) to any API request and the server answers with compact plain text instead of JSON: one line per card, no quoting or nesting, dates shortened, long descriptions cut in lists. It is typically **40-75% smaller** than the JSON, so use it whenever you only need to *read* the board. The `kanban.py` read commands (`projects`, `cards`, `show`, `categories`) already do this for you; `--json` switches back to raw JSON.
+Add `?format=llm` (or `&format=llm`) to any API request and the server answers with compact plain text instead of JSON: one line per card, no quoting or nesting, dates shortened, long descriptions cut in lists. It is typically **40-75% smaller** than the JSON, so use it whenever you only need to *read* the board. The `kanban.py` read commands (`projects`, `cards`, `show`, `categories`, `summary`) already do this for you; `--json` switches back to raw JSON.
 
 ```text
 $ curl -s "$API/api/cards?projectId=1&status=done&format=llm"
@@ -87,7 +109,7 @@ $ curl -s "$API/api/cards?projectId=1&status=done&format=llm"
 - List endpoints give a header (`2 cards:`) and one line per item; `show` / `GET /api/cards/{id}?format=llm` gives the full card with description, comments and history; categories come as `## name (count)` sections.
 - Errors keep their HTTP status code but the body is text, e.g. `Error 400: A card must belong to a project`.
 - Without the parameter nothing changes (JSON). Servers too old to know the parameter ignore it and return JSON; `kanban.py` detects this and renders the JSON itself.
-- `GET /api/cards` also accepts server-side filters: `projectId`, `status`, `owner`, `category` (combine freely).
+- `GET /api/cards` also accepts server-side filters: `projectId`, `status`, `owner`, `category` (combine freely), and `open=true` to leave out `done` and `cancel` cards.
 
 ## Which project
 Each repo's work goes under its own project on the board. Before creating cards, work out the project ID:
@@ -197,6 +219,27 @@ Content-Type: application/json
 ```
 Only the fields you send are changed. A blank `category` clears it. A card can be moved to another project with `projectId` but can never be left without one. Send `parentId` to make it a child, or `"parentId": 0` to make it top-level again. A child can't change project on its own, and a parent with children can't be moved.
 
+### 11. Project Summary and Suggested Priorities
+```http
+GET /api/projects/{projectId}/summary
+
+PUT /api/projects/{projectId}/summary
+Content-Type: application/json
+
+{
+  "summary": "Markdown: where the project stands",
+  "priorities": "1. Markdown: what to work on next, and why",
+  "author": "agent-name"
+}
+```
+Both return `{ "projectId", "projectName", "summary", "priorities", "author", "updatedAt" }` (`null` until written). On `PUT` only the fields you send change and a blank value clears one; at least one of `summary`/`priorities` is required; each is limited to 10,000 characters. To set only the priorities you can also `PUT /api/projects/{projectId}/priorities` with the markdown as a `text/plain` body (optional `?author=`). `GET /api/projects` includes the same text as `summary`, `priorities`, `summaryAuthor` and `summaryUpdatedAt`. `PUT /api/projects/{id}` (name/description) never changes them.
+
+### 12. Outstanding Cards
+```http
+GET /api/cards?projectId={projectId}&open=true
+```
+Every card that is not `done` or `cancel`: the input for a summary.
+
 ## Agent Workflow
 
 1. Work out the project (see "Which project" above)
@@ -209,3 +252,4 @@ Only the fields you send are changed. A blank `category` clears it. A card can b
    - Need a human's input? Move to 'needs-feedback' and comment what you need
 4. Break larger work into sub-tasks with `--parent` (parent cards only; sub-tasks cannot have their own sub-tasks)
 5. Add comments for updates and communication
+6. When the user asks to summarize or prioritize the project, rewrite its Summary and Suggested Priorities (see "Summarize and prioritize a project") and recommend what to work on next

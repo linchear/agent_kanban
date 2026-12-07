@@ -79,6 +79,10 @@ public class DTOMapper {
         dto.setDescription(project.getDescription());
         dto.setCreatedAt(project.getCreatedAt());
         dto.setUpdatedAt(project.getUpdatedAt());
+        dto.setSummary(project.getSummary());
+        dto.setPriorities(project.getPriorities());
+        dto.setSummaryAuthor(project.getSummaryAuthor());
+        dto.setSummaryUpdatedAt(project.getSummaryUpdatedAt());
         
         // Convert cards - this avoids circular reference by not including full card objects
         if (project.getCards() != null) {
@@ -89,6 +93,19 @@ public class DTOMapper {
             dto.setCards(cardDTOs);
         }
         
+        return dto;
+    }
+    
+    public static ProjectSummaryDTO toProjectSummaryDTO(Project project) {
+        if (project == null) return null;
+        
+        ProjectSummaryDTO dto = new ProjectSummaryDTO();
+        dto.setProjectId(project.getId());
+        dto.setProjectName(project.getName());
+        dto.setSummary(project.getSummary());
+        dto.setPriorities(project.getPriorities());
+        dto.setAuthor(project.getSummaryAuthor());
+        dto.setUpdatedAt(project.getSummaryUpdatedAt());
         return dto;
     }
     

@@ -90,4 +90,17 @@ class LlmTextFormatterTest {
         assertEquals("Error 404: Not Found (/api/cards/9)", LlmTextFormatter.error(null, 404, "/api/cards/9"));
         assertEquals("Error 404: Not Found (/api/test)", format("{\"timestamp\":\"t\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/api/x\"}", 404));
     }
+
+    @Test
+    void testProjectSummary() throws Exception {
+        String text = format("{\"projectId\":2,\"projectName\":\"hockey\",\"summary\":\"Three cards open.\","
+                + "\"priorities\":\"1. Fix #12\\n2. Then #14\",\"author\":\"claude\",\"updatedAt\":\"2026-12-07T10:15:30.5\"}", 200);
+        assertEquals("Project #2 hockey\nUpdated: 2026-12-07 10:15 by claude\nSummary:\nThree cards open.\n"
+                + "Suggested priorities:\n1. Fix #12\n2. Then #14", text);
+
+        String empty = format("{\"projectId\":2,\"projectName\":\"hockey\",\"summary\":null,\"priorities\":null,"
+                + "\"author\":null,\"updatedAt\":null}", 200);
+        assertEquals("Project #2 hockey\nSummary and priorities: not written yet\nSummary:\n(none)\n"
+                + "Suggested priorities:\n(none)", empty);
+    }
 }

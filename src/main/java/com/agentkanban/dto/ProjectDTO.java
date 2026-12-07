@@ -9,6 +9,10 @@ public class ProjectDTO {
     private String description;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String summary;
+    private String priorities;
+    private String summaryAuthor;
+    private LocalDateTime summaryUpdatedAt;
     private List<CardDTO> cards;
 
     // Constructors
@@ -61,6 +65,38 @@ public class ProjectDTO {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+    public void setSummary(String summary) {
+        this.summary = summary;
+    }
+
+    public String getPriorities() {
+        return priorities;
+    }
+
+    public void setPriorities(String priorities) {
+        this.priorities = priorities;
+    }
+
+    public String getSummaryAuthor() {
+        return summaryAuthor;
+    }
+
+    public void setSummaryAuthor(String summaryAuthor) {
+        this.summaryAuthor = summaryAuthor;
+    }
+
+    public LocalDateTime getSummaryUpdatedAt() {
+        return summaryUpdatedAt;
+    }
+
+    public void setSummaryUpdatedAt(LocalDateTime summaryUpdatedAt) {
+        this.summaryUpdatedAt = summaryUpdatedAt;
     }
 
     public List<CardDTO> getCards() {

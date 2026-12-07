@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
 import CardDetailsModal from '../components/CardDetailsModal';
+import ProjectBriefing from '../components/ProjectBriefing';
 import useFlipAnimation from '../components/useFlipAnimation';
 import { excerpt, titleFor } from '../components/markdownText';
 import { API } from '../lib/config';
@@ -118,6 +119,8 @@ export default function Home() {
       : projectFilter === 'none' ? !card.projectId
       : card.projectId === Number(projectFilter)
   );
+  // The board of a single project is headed by that project's summary and suggested priorities
+  const selectedProject = projects.find(p => String(p.id) === projectFilter) || null;
   const shownLanes = LANES.filter(lane => !hiddenLanes.has(lane.key));
 
   const laneTotal = key => visibleCards.filter(c => laneOf(c) === key).length;
@@ -168,6 +171,7 @@ export default function Home() {
             </select>
             <span className="filter-count">{visibleCards.length} cards</span>
           </div>
+          <ProjectBriefing project={selectedProject} />
           <div className="lane-toggles" role="group" aria-label="Visible lanes">
             <span className="lane-toggles-label">Lanes:</span>
             {LANES.map(lane => {

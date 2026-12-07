@@ -6,7 +6,7 @@ Usage: kanban.py [--json] <command> [args]      (run with --help for the full li
 Environment:
   KANBAN_URL      API base URL (default http://hermes:3000, the hosted board)
   KANBAN_OWNER    default owner/author for created cards and comments (default "claude")
-  KANBAN_PROJECT  default project ID for `create` and `categories`. If unset, a `project id: N` line in the
+  KANBAN_PROJECT  default project ID for `create`, `categories`, `summary` and `summarize`. If unset, a `project id: N` line in the
                   nearest PROJECTS.md (searching from the current directory upwards) is used.
 """
 import argparse
@@ -92,6 +92,26 @@ def read_text(value):
     return sys.stdin.read().strip() if value == "-" else value
 
 
+def read_text_or_file(value):
+    """As read_text, and '@path' reads the text from a file (use '@@...' for text that starts with @)."""
+    if value.startswith("@@"):
+        return value[1:]
+    if value.startswith("@"):
+        try:
+            return Path(value[1:]).expanduser().read_text().strip()
+        except OSError as e:
+            raise ApiError(f"cannot read {value[1:]}: {e.strerror}")
+    return read_text(value)
+
+
+def project_or_default(project):
+    if project is None:
+        project = default_project()
+    if project is None:
+        raise ApiError("pass a project ID (no default: set KANBAN_PROJECT or add `project id: N` to PROJECTS.md)")
+    return project
+
+
 def card_line(c):
     cat = f" [{c['category']}]" if c.get("category") else ""
     title = c.get("title") or (c.get("description") or "")[:60]
@@ -141,7 +161,8 @@ def cmd_projects(a):
 
 def cmd_cards(a):
     if not a.json:
-        query = {"projectId": a.project, "status": a.status, "owner": a.owner, "category": a.category}
+        query = {"projectId": a.project, "status": a.status, "owner": a.owner, "category": a.category,
+                 "open": "true" if a.open else None}
         qs = urllib.parse.urlencode({k: v for k, v in query.items() if v is not None})
         text = get_llm("/api/cards" + ("?" + qs if qs else ""))
         if text is not None:
@@ -150,6 +171,8 @@ def cmd_cards(a):
     for field, want in (("projectId", a.project), ("status", a.status), ("owner", a.owner), ("category", a.category)):
         if want is not None:
             cards = [c for c in cards if (c.get(field) or ("backlog" if field == "status" else None)) == want]
+    if a.open:
+        cards = [c for c in cards if c.get("status") not in ("done", "cancel")]
     if a.json:
         return print(json.dumps(cards, indent=2))
     for c in cards:
@@ -171,10 +194,7 @@ def cmd_show(a):
 
 
 def cmd_categories(a):
-    if a.project is None:
-        a.project = default_project()
-    if a.project is None:
-        raise ApiError("pass a project ID (no default: set KANBAN_PROJECT or add `project id: N` to PROJECTS.md)")
+    a.project = project_or_default(a.project)
     if not a.json:
         text = get_llm(f"/api/agent/projects/{a.project}/categories")
         if text is not None:
@@ -186,6 +206,47 @@ def cmd_categories(a):
         print(f"{c['category'] or '(uncategorised)'}  ({c['cardCount']})")
         for card in c["cards"]:
             print("   " + card_line(card))
+
+
+def print_summary(s):
+    print(f"Project #{s.get('projectId')} {s.get('projectName') or ''}")
+    if s.get("updatedAt"):
+        print(f"Updated: {s['updatedAt'][:16].replace('T', ' ')}" + (f" by {s['author']}" if s.get("author") else ""))
+    else:
+        print("Summary and priorities: not written yet")
+    print("Summary:\n" + (s.get("summary") or "(none)"))
+    print("Suggested priorities:\n" + (s.get("priorities") or "(none)"))
+
+
+def cmd_summary(a):
+    """Show the summary and suggested priorities that humans see above the project's board."""
+    project = project_or_default(a.project)
+    if not a.json:
+        text = get_llm(f"/api/projects/{project}/summary")
+        if text is not None:
+            return print(text)
+    s = call("GET", f"/api/projects/{project}/summary")
+    print(json.dumps(s, indent=2)) if a.json else print_summary(s)
+
+
+def cmd_summarize(a):
+    """Write the project's summary and/or suggested priorities (markdown, shown to humans above the board)."""
+    project = project_or_default(a.project)
+    if a.summary is None and a.priorities is None:
+        raise ApiError("nothing to write; pass --summary and/or --priorities (text, @file, or - for stdin)")
+    if a.summary == "-" and a.priorities == "-":
+        raise ApiError("only one of --summary/--priorities can be read from stdin; use @file for the other")
+    body = {"author": a.author}
+    if a.summary is not None:
+        body["summary"] = read_text_or_file(a.summary)
+    if a.priorities is not None:
+        body["priorities"] = read_text_or_file(a.priorities)
+    s = call("PUT", f"/api/projects/{project}/summary", body)
+    if a.json:
+        return print(json.dumps(s, indent=2))
+    written = " and ".join(n for n in ("summary", "priorities") if n in body)
+    print(f"wrote {written} for project #{s.get('projectId')} {s.get('projectName') or ''}; "
+          f"shown at {BASE}/kanban with that project selected")
 
 
 def cmd_create(a):
@@ -299,12 +360,22 @@ def build_parser():
     sp.add_argument("--status", choices=STATUSES)
     sp.add_argument("--owner")
     sp.add_argument("--category")
+    sp.add_argument("--open", action="store_true", help="only outstanding cards (leave out done and cancel)")
 
     sp = add("show", cmd_show, "show one card with comments and history")
     sp.add_argument("id", type=int)
 
     sp = add("categories", cmd_categories, "list a project's categories with their cards")
     sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
+
+    sp = add("summary", cmd_summary, "show a project's summary and suggested priorities")
+    sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
+
+    sp = add("summarize", cmd_summarize, "write a project's summary and/or suggested priorities (markdown, for humans)")
+    sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
+    sp.add_argument("--summary", help="markdown text, @file, or - to read stdin")
+    sp.add_argument("--priorities", help="markdown text, @file, or - to read stdin")
+    sp.add_argument("--author", default=OWNER)
 
     sp = add("create", cmd_create, "create a card (starts in backlog unless --status given)")
     sp.add_argument("--project", type=int, help="project ID (see `projects`); defaults to $KANBAN_PROJECT or PROJECTS.md, or the parent's")

@@ -27,6 +27,9 @@ public final class LlmTextFormatter {
         if (root.isArray()) {
             return array(root);
         }
+        if (isProjectSummary(root)) {
+            return projectSummary(root);
+        }
         if (isCard(root)) {
             return cardDetail(root);
         }
@@ -71,6 +74,10 @@ public final class LlmTextFormatter {
 
     private static boolean isProject(JsonNode n) {
         return n.isObject() && n.has("name") && n.has("description") && !n.has("owner");
+    }
+
+    private static boolean isProjectSummary(JsonNode n) {
+        return n.isObject() && n.has("projectId") && n.has("summary") && n.has("priorities");
     }
 
     private static boolean isCategory(JsonNode n) {
@@ -175,6 +182,23 @@ public final class LlmTextFormatter {
         String line = "#" + p.path("id").asText() + " " + text(p, "name");
         if (!text(p, "description").isEmpty()) line += ": " + text(p, "description");
         return line;
+    }
+
+    /** A project's briefing for humans: the stored summary and suggested priorities (markdown). */
+    private static String projectSummary(JsonNode s) {
+        List<String> lines = new ArrayList<>();
+        lines.add("Project #" + s.path("projectId").asText() + " " + text(s, "projectName"));
+        if (text(s, "updatedAt").isEmpty()) {
+            lines.add("Summary and priorities: not written yet");
+        } else {
+            lines.add("Updated: " + date(text(s, "updatedAt"))
+                    + (text(s, "author").isEmpty() ? "" : " by " + text(s, "author")));
+        }
+        lines.add("Summary:");
+        lines.add(text(s, "summary").isEmpty() ? "(none)" : text(s, "summary"));
+        lines.add("Suggested priorities:");
+        lines.add(text(s, "priorities").isEmpty() ? "(none)" : text(s, "priorities"));
+        return String.join("\n", lines);
     }
 
     private static String projectDetail(JsonNode p) {

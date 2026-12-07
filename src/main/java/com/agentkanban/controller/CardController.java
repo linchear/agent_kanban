@@ -23,12 +23,14 @@ public class CardController {
     private CardService cardService;
     
     // Get all cards, optionally filtered: /api/cards?projectId=1&status=todo&owner=claude&category=docs
+    // open=true leaves out finished work (done and cancel): the outstanding cards
     @GetMapping
     public List<CardDTO> getAllCards(@RequestParam(required = false) Long projectId,
                                      @RequestParam(required = false) String status,
                                      @RequestParam(required = false) String owner,
-                                     @RequestParam(required = false) String category) {
-        return cardService.searchCards(projectId, status, owner, category);
+                                     @RequestParam(required = false) String category,
+                                     @RequestParam(required = false, defaultValue = "false") boolean open) {
+        return cardService.searchCards(projectId, status, owner, category, open);
     }
     
     // Get card by ID

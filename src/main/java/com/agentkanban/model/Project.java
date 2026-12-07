@@ -17,6 +17,14 @@ public class Project {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     
+    // Briefing for the human reader, written by agents: markdown shown above the project's board
+    @Column(length = 10000)
+    private String summary;
+    @Column(length = 10000)
+    private String priorities;
+    private String summaryAuthor;
+    private LocalDateTime summaryUpdatedAt;
+    
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Card> cards;
     
@@ -69,6 +77,38 @@ public class Project {
     
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+    
+    public String getSummary() {
+        return summary;
+    }
+    
+    public void setSummary(String summary) {
+        this.summary = summary;
+    }
+    
+    public String getPriorities() {
+        return priorities;
+    }
+    
+    public void setPriorities(String priorities) {
+        this.priorities = priorities;
+    }
+    
+    public String getSummaryAuthor() {
+        return summaryAuthor;
+    }
+    
+    public void setSummaryAuthor(String summaryAuthor) {
+        this.summaryAuthor = summaryAuthor;
+    }
+    
+    public LocalDateTime getSummaryUpdatedAt() {
+        return summaryUpdatedAt;
+    }
+    
+    public void setSummaryUpdatedAt(LocalDateTime summaryUpdatedAt) {
+        this.summaryUpdatedAt = summaryUpdatedAt;
     }
     
     public List<Card> getCards() {

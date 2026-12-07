@@ -1,6 +1,7 @@
 package com.agentkanban.service;
 
 import com.agentkanban.dto.ProjectDTO;
+import com.agentkanban.dto.ProjectSummaryDTO;
 import com.agentkanban.model.Card;
 import com.agentkanban.model.Project;
 import com.agentkanban.repository.CardRepository;
@@ -12,11 +13,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
 public class ProjectService {
+    
+    public static final int SUMMARY_MAX = 10000;
     
     @Autowired
     private ProjectRepository projectRepository;
@@ -66,6 +70,45 @@ public class ProjectService {
         
         Project updatedProject = projectRepository.save(project);
         return DTOMapper.toProjectDTO(updatedProject);
+    }
+    
+    /** The project's briefing for humans: summary and suggested priorities (both may be empty). */
+    public ProjectSummaryDTO getSummary(Long id) {
+        return DTOMapper.toProjectSummaryDTO(findProject(id));
+    }
+    
+    /**
+     * Sets the project's summary and/or suggested priorities (markdown). Only the fields that are
+     * sent (non-null) change; a blank value clears that field.
+     */
+    public ProjectSummaryDTO updateSummary(Long id, ProjectSummaryDTO update) {
+        Project project = findProject(id);
+        if (update == null || (update.getSummary() == null && update.getPriorities() == null)) {
+            throw new IllegalArgumentException("Send \"summary\" and/or \"priorities\" (markdown text)");
+        }
+        if (update.getSummary() != null) {
+            project.setSummary(briefingText("summary", update.getSummary()));
+        }
+        if (update.getPriorities() != null) {
+            project.setPriorities(briefingText("priorities", update.getPriorities()));
+        }
+        project.setSummaryAuthor(DTOMapper.normalizeText(update.getAuthor()));
+        project.setSummaryUpdatedAt(LocalDateTime.now());
+        return DTOMapper.toProjectSummaryDTO(projectRepository.save(project));
+    }
+    
+    private Project findProject(Long id) {
+        return projectRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Project not found with id: " + id));
+    }
+    
+    private static String briefingText(String field, String value) {
+        String text = value.trim();
+        if (text.length() > SUMMARY_MAX) {
+            throw new IllegalArgumentException(
+                    field + " is too long (" + text.length() + " characters; the limit is " + SUMMARY_MAX + ")");
+        }
+        return text.isEmpty() ? null : text;
     }
     
     @Transactional

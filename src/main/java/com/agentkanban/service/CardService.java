@@ -45,7 +45,13 @@ public class CardService {
      * A card without a status counts as "backlog"; category and owner match ignoring case.
      */
     public List<CardDTO> searchCards(Long projectId, String status, String owner, String category) {
+        return searchCards(projectId, status, owner, category, false);
+    }
+    
+    /** As above; with openOnly, finished cards (done, cancel) are left out. */
+    public List<CardDTO> searchCards(Long projectId, String status, String owner, String category, boolean openOnly) {
         return getAllCards().stream()
+                .filter(c -> !openOnly || !("done".equals(c.getStatus()) || "cancel".equals(c.getStatus())))
                 .filter(c -> projectId == null || projectId.equals(c.getProjectId()))
                 .filter(c -> status == null || status.equals(c.getStatus() == null ? "backlog" : c.getStatus()))
                 .filter(c -> owner == null || owner.equalsIgnoreCase(c.getOwner()))

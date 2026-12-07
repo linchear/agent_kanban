@@ -30,6 +30,9 @@ public class AgentService {
             - getChildCards(parentId) - Get all sub-tasks of a parent card
             - setCategory via createCard/updateCard - cards carry a free-form category
             - getProjectCategories(projectId) - Get a project's categories with the cards in each
+            - getProjectSummary(projectId) - GET /api/projects/{id}/summary: the summary and suggested priorities shown to humans above the board
+            - setProjectSummary(projectId, summary, priorities, author) - PUT /api/projects/{id}/summary: write them (markdown; only the fields sent change)
+            - getOpenCards(projectId) - GET /api/cards?projectId={id}&open=true: outstanding cards (not done or cancelled)
             - Add ?format=llm to any GET (or write) request for compact plain text instead of JSON
             - getCardDetails(cardId) - Get full details of a card
             """;

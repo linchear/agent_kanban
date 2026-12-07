@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Layout from '../_layout';
 import useLiveUpdates from '../../components/useLiveUpdates';
+import ProjectBriefing from '../../components/ProjectBriefing';
 import { API } from '../../lib/config';
 
 export default function ProjectDetail() {
@@ -52,6 +53,10 @@ export default function ProjectDetail() {
           <p><strong>Created:</strong> {new Date(project.createdAt).toLocaleString()}</p>
           <p><strong>Last Updated:</strong> {new Date(project.updatedAt).toLocaleString()}</p>
           
+          <div className="project-briefing">
+            <ProjectBriefing project={project} />
+          </div>
+
           <div className="project-actions">
             <button 
               onClick={() => router.push('/projects')}
@@ -76,6 +81,10 @@ export default function ProjectDetail() {
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
           }
           
+          .project-briefing {
+            margin-top: 20px;
+          }
+
           .back-button {
             background: #2196F3;
             color: white;

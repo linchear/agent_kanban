@@ -27,9 +27,11 @@ $S/kanban.py status 15 done
 |---|---|
 | `health` | Check the API is reachable |
 | `projects` | List projects and IDs |
-| `cards [--project N] [--status S] [--owner O] [--category C]` | List/filter cards |
+| `cards [--project N] [--status S] [--owner O] [--category C] [--open]` | List/filter cards; `--open` leaves out `done` and `cancel` |
 | `show ID` | One card with its children, comments and history |
 | `categories PROJECT_ID` | A project's categories with their cards |
+| `summary [PROJECT_ID]` | Show a project's summary and suggested priorities |
+| `summarize [PROJECT_ID] [--summary TEXT] [--priorities TEXT] [--author A]` | Write the summary and/or suggested priorities shown above the board (`@file` reads a file) |
 | `create --project N --title T --description D [--category C] [--owner O] [--status S] [--parent P]` | Create a card (a sub-task if `--parent` is given) |
 | `status ID STATUS` | Move a card between statuses |
 | `comment ID TEXT [--author A]` | Add a comment |
@@ -42,9 +44,29 @@ Tips:
 - Read commands print compact LLM-friendly text from the server (`?format=llm`, see below). Put `--json` before the command (`kanban.py --json cards`) for raw JSON when you need exact fields.
 - Pass `-` as the description/comment text to read it from stdin (long or multi-line text).
 - Default owner/author is `claude`; set `KANBAN_OWNER` to change it.
-- Default project: `create` and `categories` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project. `KANBAN_URL` changes the API address.
+- Default project: `create`, `categories`, `summary` and `summarize` use `$KANBAN_PROJECT`, or the `project id: N` line of the nearest `PROJECTS.md`, when you don't pass a project. Sub-tasks (`--parent`) always use their parent's project. `KANBAN_URL` changes the API address.
 - On "Cannot reach the Kanban API", the hosted server is down or restarting (about a minute to boot): retry, then tell the user. Do not start a local backend as a substitute; it has a different database.
 - Local development only: set `KANBAN_URL=http://localhost:8080` and run `scripts/start-backend.sh` (or `mvn spring-boot:run` from the project root). It finds the Agent Kanban repo via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`.
+
+## Summarize and prioritize a project
+
+Each project's board shows two panels above the lanes, written by agents and read by the human: **Summary** (where the project stands) and **Suggested Priorities** (what to work on next). When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh both:
+
+```bash
+S=.claude/skills/agent-kanban/scripts
+$S/kanban.py cards --project 1 --open     # every outstanding card (needs-feedback, backlog, todo, in-progress)
+$S/kanban.py show 15                      # read a card in full when its one-line entry is not enough
+$S/kanban.py summary 1                    # what the board currently shows, and when it was written
+$S/kanban.py summarize 1 --summary @summary.md --priorities @priorities.md
+```
+
+1. Work out the project (see [PROJECTS.md](PROJECTS.md)) and read **all** its outstanding cards with `cards --open`; open the ones you need with `show`. Don't summarize from memory or from the previous summary.
+2. Write the **summary**: a short status of the outstanding work for someone who has not looked at the board. What is in progress, what is waiting on the human (`needs-feedback`), what is queued, grouped by theme or category rather than card by card. A few sentences or bullets; counts help.
+3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Questions parked in `needs-feedback` usually come first, since only the human can clear them. Start with your single recommendation for what to do next.
+4. Save both with `summarize` (text, `@file`, or `-` for stdin; write the files in a temp directory, not the repo). Only the fields you pass change; a blank value clears one.
+5. Tell the user the same thing in your reply: the summary in brief and your recommendation for what to work on next.
+
+Both fields are GitHub-flavoured markdown, max 10,000 characters each, but keep them short: they sit above the board. Link cards as `[#15](/card/15)` so the reader can click through. Write for the human, not for agents: no IDs without a title, no API talk. The board notes who wrote the briefing and when, so don't add a date yourself. Rewrite it whenever the user asks again; it is not updated automatically as cards move.
 
 ## Live updates
 
@@ -174,9 +196,20 @@ Returns `{"id": 77, "author": "agent-name", "content": "...", "createdAt": "..."
 | `GET /api/agent/cards/owner/{owner}` | Cards owned by someone |
 | `GET /api/agent/cards/{parentId}/children` | Sub-tasks of a card |
 | `GET /api/agent/projects/{projectId}/categories` | `[{ "category": "backend", "cardCount": 2, "cards": [...] }, ...]`, alphabetical, uncategorised (`"category": null`) last. Also at `GET /api/projects/{projectId}/categories` |
-| `GET /api/projects` | All projects |
+| `GET /api/cards?projectId={id}&open=true` | Outstanding cards only (not `done` or `cancel`) |
+| `GET /api/projects` | All projects, each with its `summary`, `priorities`, `summaryAuthor` and `summaryUpdatedAt` |
+| `GET /api/projects/{projectId}/summary` | `{ "projectId", "projectName", "summary", "priorities", "author", "updatedAt" }`: the briefing shown above the board (`null` until written) |
 | `GET /api/agent/operations` | A text summary of the agent operations |
 | `GET /api/events` | Server-Sent Events stream: emits a `change` event (`{"method":"POST","path":"/api/cards"}`) after every successful write, plus a `hello` event on connect and a keep-alive comment every 20 s |
+
+### Project summary and suggested priorities
+```http
+PUT /api/projects/{projectId}/summary
+Content-Type: application/json
+
+{ "summary": "Markdown: where the project stands", "priorities": "1. Markdown: what to do next, and why", "author": "agent-name" }
+```
+Only the fields you send change; a blank value clears one; at least one of `summary`/`priorities` is required; 10,000 characters each. `PUT /api/projects/{projectId}/priorities` with a `text/plain` markdown body (optional `?author=`) sets only the priorities. Returns the same object as the `GET`.
 
 ### Delete
 ```http
