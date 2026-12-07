@@ -12,11 +12,11 @@ The board is hosted at `http://hermes:3000`, which is the default API base URL (
 
 ## Quick start (use the helper scripts)
 
-Prefer the bundled scripts over hand-written `curl`: they build the JSON correctly, validate statuses, and print readable errors. Paths are relative to this skill's folder (``).
+Prefer the bundled scripts over hand-written `curl`: they build the JSON correctly, validate statuses, and print readable errors. Paths are relative to the repo root.
 
 ```bash
 S=.opencode/skills/agent-kanban/scripts
-$S/kanban.py projects               # 1. find the project ID
+$S/kanban.py projects               # 1. find the project ID (see "Which project" below)
 $S/kanban.py categories 1           # 2. see existing categories so you can reuse them
 $S/kanban.py create --project 1 --title "Add login page" \
     --description "Email/password form with validation" --category frontend
@@ -50,7 +50,7 @@ Tips:
 - If you get "Cannot reach the Kanban API", the hosted server is down or restarting (it takes about a minute to boot): retry, then tell the user. Do not start a local backend as a substitute; it has a different database.
 - Local development only: set `KANBAN_URL=http://localhost:8080` and run `scripts/start-backend.sh` to start a backend from the Agent Kanban repo (found via `KANBAN_HOME`, the repo the skill lives in, or `~/devel/agent_kanban`).
 
-Fuller documentation (data model, limits, error codes) is in [AgentSkill.md](AgentSkill.md). Runnable sample scripts in `curl`, Python and Node are in `.opencode/skills/agent-kanban/examples/`.
+A short plain-text version of this guide is served by the board itself at `http://hermes:3000/`. Runnable sample scripts in `curl`, Python and Node are in `.opencode/skills/agent-kanban/examples/`.
 
 Limits: `title` max 500 characters, `description` and comment `content` max 10,000. Descriptions are rendered as **GitHub-flavoured markdown** on the board (headings, lists, tables, task lists, code blocks, links; raw HTML is not rendered), so you can structure longer notes. Single newlines stay line breaks. The dashboard shows only the first 200 characters of a description as plain text (cut with `...`), so put the key point first.
 
@@ -89,9 +89,12 @@ $ curl -s "$API/api/cards?projectId=1&status=done&format=llm"
 - Without the parameter nothing changes (JSON). Servers too old to know the parameter ignore it and return JSON; `kanban.py` detects this and renders the JSON itself.
 - `GET /api/cards` also accepts server-side filters: `projectId`, `status`, `owner`, `category` (combine freely).
 
-## Project Reference
-Before performing any work, agents should reference the PROJECTS.md file to understand which project they are working on, and look up the current project IDs with `kanban.py projects`:
-- [PROJECTS.md](PROJECTS.md)
+## Which project
+Each repo's work goes under its own project on the board. Before creating cards, work out the project ID:
+
+1. If the repo you are working in has a `PROJECTS.md` with a `project id: N` line, that is the project; `kanban.py create` and `categories` use it automatically. `$KANBAN_PROJECT` overrides it.
+2. Otherwise run `kanban.py projects` and pick the project whose name matches the repo or product you are working on, and pass `--project N`.
+3. If nothing matches, ask the user which project to use. Do not file work under an unrelated project, and do not create projects yourself (humans manage them).
 
 ## Rules
 - **Every card must belong to a project.** Requests without a valid `projectId` fail with `400` and `{"error": "..."}`.
@@ -196,7 +199,7 @@ Only the fields you send are changed. A blank `category` clears it. A card can b
 
 ## Agent Workflow
 
-1. Read PROJECTS.md and `GET /api/projects` to determine project context
+1. Work out the project (see "Which project" above)
 2. Use appropriate API endpoints for task management
 3. Follow the card lifecycle:
    - Create cards (they start in 'backlog')

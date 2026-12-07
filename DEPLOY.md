@@ -48,6 +48,9 @@ Then open http://your-server:3000/kanban in a browser (`/` is the plain-text age
   The agent-kanban skill's helper script defaults to it:
   `.claude/skills/agent-kanban/scripts/kanban.py health`.
   The guide's source is `src/main/resources/static/llms.txt`; the API is also direct on port 8090.
+- The agent-kanban skill is installed for all Claude Code projects on the dev machine as a copy in
+  `~/.claude/skills/agent-kanban`. After changing the skill in this repo, refresh the copy with
+  `rsync -a --delete .claude/skills/agent-kanban/ ~/.claude/skills/agent-kanban/`.
 - `docker-compose` on your-server is the legacy v1 (1.29.2); use `docker-compose`, not `docker compose`.
   If `up -d` fails with `KeyError: 'ContainerConfig'` after a rebuild, run `docker-compose down`
   first and then `docker-compose up -d` (board data is a bind mount and is not affected).

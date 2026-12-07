@@ -13,12 +13,22 @@ Project IDs are assigned by the database, so don't rely on a fixed list. Look up
 GET /api/projects
 ```
 
-At the time of writing:
+or, with the agent-kanban skill, `kanban.py projects`.
+
+On the hosted board (`http://hermes:3000`) as of 7 Dec 2026:
 
 | ID | Name | Description |
 |----|------|-------------|
-| 1 | Agent Kanban Development | Development of the agent_kanban board system |
-| 7 | space game | Space Game |
+| 1 | hockey | Strategy and turn-based hockey game built in Godot 4.7 |
+| 2 | tailbreaker | Arena style action brawler game in Godot 4.7 |
+
+There is no project for the Agent Kanban system itself on the hosted board yet, so this file sets no
+default. Once a human creates one, add a line `project id: N` here: `kanban.py create` and
+`kanban.py categories` use it when no project is passed. Until then, do not file this repo's work
+under another project; ask which project to use.
+
+Other repos set their own default the same way, with a `project id: N` line in a `PROJECTS.md` at
+their root.
 
 ## How to Assign Cards to Projects
 
