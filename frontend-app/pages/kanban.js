@@ -11,6 +11,7 @@ import { API } from '../lib/config';
 export default function Home() {
   const [cards, setCards] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [boardSummary, setBoardSummary] = useState(null); // briefing for all projects together
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [projectFilter, setProjectFilter] = useState('all');
@@ -70,9 +71,10 @@ export default function Home() {
 
   const load = useCallback(async (isRefresh = false) => {
     try {
-      const [cardsRes, projectsRes] = await Promise.all([
+      const [cardsRes, projectsRes, summaryRes] = await Promise.all([
         fetch(`${API}/cards`),
         fetch(`${API}/projects`),
+        fetch(`${API}/summary`).catch(() => null), // optional: the board works without it
       ]);
       if (!cardsRes.ok || !projectsRes.ok) throw new Error('bad response');
       const newCards = await cardsRes.json();
@@ -80,6 +82,7 @@ export default function Home() {
       if (isRefresh) snapshotBoard(); // remember where cards are so changes can be animated
       setCards(newCards);
       setProjects(newProjects);
+      setBoardSummary(summaryRes && summaryRes.ok ? await summaryRes.json() : null);
       setError(null);
     } catch (err) {
       // A failed background refresh keeps showing the last good data
@@ -119,7 +122,8 @@ export default function Home() {
       : projectFilter === 'none' ? !card.projectId
       : card.projectId === Number(projectFilter)
   );
-  // The board of a single project is headed by that project's summary and suggested priorities
+  // The board is headed by a summary and suggested priorities: the selected project's, or with
+  // "All projects" the board-wide one
   const selectedProject = projects.find(p => String(p.id) === projectFilter) || null;
   const shownLanes = LANES.filter(lane => !hiddenLanes.has(lane.key));
 
@@ -171,7 +175,10 @@ export default function Home() {
             </select>
             <span className="filter-count">{visibleCards.length} cards</span>
           </div>
-          <ProjectBriefing project={selectedProject} />
+          <ProjectBriefing
+            project={selectedProject}
+            board={projectFilter === 'all' ? boardSummary || {} : null}
+          />
           <div className="lane-toggles" role="group" aria-label="Visible lanes">
             <span className="lane-toggles-label">Lanes:</span>
             {LANES.map(lane => {

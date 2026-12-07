@@ -103,4 +103,12 @@ class LlmTextFormatterTest {
         assertEquals("Project #2 hockey\nSummary and priorities: not written yet\nSummary:\n(none)\n"
                 + "Suggested priorities:\n(none)", empty);
     }
+
+    @Test
+    void testBoardSummaryCoversAllProjects() throws Exception {
+        String text = format("{\"projectId\":null,\"projectName\":null,\"summary\":\"Two projects active.\","
+                + "\"priorities\":null,\"author\":null,\"updatedAt\":\"2026-12-07T10:15:30.5\"}", 200);
+        assertEquals("All projects (whole board)\nUpdated: 2026-12-07 10:15\nSummary:\nTwo projects active.\n"
+                + "Suggested priorities:\n(none)", text);
+    }
 }

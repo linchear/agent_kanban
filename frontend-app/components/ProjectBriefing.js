@@ -2,24 +2,29 @@ import React from 'react';
 import Markdown from './Markdown';
 
 /**
- * The project's briefing for the human reader, shown above its board: a summary of the outstanding
- * work and the suggested priorities. Both are markdown written by an agent through
- * PUT /api/projects/{id}/summary (ask your agent to "summarize" or "prioritize" the project).
+ * The briefing for the human reader, shown above the board: a summary of the outstanding work and the
+ * suggested priorities, for one project or (with `board`) for all projects together. Both are markdown
+ * written by an agent through PUT /api/projects/{id}/summary or PUT /api/summary (ask your agent to
+ * "summarize" or "prioritize" the project, or all projects).
  */
-export default function ProjectBriefing({ project }) {
-  if (!project) return null;
-  const { summary, priorities, summaryAuthor, summaryUpdatedAt } = project;
+export default function ProjectBriefing({ project, board }) {
+  if (!project && !board) return null;
+  // `board` is the briefing for all projects together (GET /api/summary); `project` is one project
+  const { summary, priorities } = project || board;
+  const summaryAuthor = project ? project.summaryAuthor : board.author;
+  const summaryUpdatedAt = project ? project.summaryUpdatedAt : board.updatedAt;
+  const scope = project ? 'this project' : 'all projects';
   const updated = summaryUpdatedAt ? new Date(summaryUpdatedAt) : null;
 
   return (
-    <section className="briefing" aria-label={`Summary and suggested priorities for ${project.name}`}>
+    <section className="briefing" aria-label={`Summary and suggested priorities for ${project ? project.name : 'all projects'}`}>
       <div className="briefing-panel briefing-summary">
         <h3>Summary</h3>
         {summary ? (
           <Markdown>{summary}</Markdown>
         ) : (
           <p className="briefing-empty">
-            No summary yet. Ask your agent to &ldquo;summarize this project&rdquo;.
+            No summary yet. Ask your agent to &ldquo;summarize {scope}&rdquo;.
           </p>
         )}
       </div>
@@ -29,7 +34,7 @@ export default function ProjectBriefing({ project }) {
           <Markdown>{priorities}</Markdown>
         ) : (
           <p className="briefing-empty">
-            No priorities yet. Ask your agent to &ldquo;prioritize this project&rdquo;.
+            No priorities yet. Ask your agent to &ldquo;prioritize {scope}&rdquo;.
           </p>
         )}
       </div>

@@ -187,7 +187,9 @@ public final class LlmTextFormatter {
     /** A project's briefing for humans: the stored summary and suggested priorities (markdown). */
     private static String projectSummary(JsonNode s) {
         List<String> lines = new ArrayList<>();
-        lines.add("Project #" + s.path("projectId").asText() + " " + text(s, "projectName"));
+        lines.add(text(s, "projectId").isEmpty()
+                ? "All projects (whole board)"
+                : "Project #" + text(s, "projectId") + " " + text(s, "projectName"));
         if (text(s, "updatedAt").isEmpty()) {
             lines.add("Summary and priorities: not written yet");
         } else {

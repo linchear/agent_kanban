@@ -15,6 +15,7 @@ GET /api/cards?projectId=1&open=true&format=llm outstanding cards only (leaves o
 GET /api/cards/12?format=llm                    one card with description, comments and history
 GET /api/projects/1/categories?format=llm       a project's cards grouped by category
 GET /api/projects/1/summary?format=llm          a project's summary and suggested priorities
+GET /api/summary?format=llm                     the same for the whole board (all projects)
 
 Board page URLs answer the same way when you add ?format=llm:
 /kanban?format=llm   /card/12?format=llm   /project/1?format=llm   /projects?format=llm
@@ -36,24 +37,34 @@ Comment on a card:
 Edit a card (only the fields you send change):
   curl -X PUT $BASE/api/cards/12 -H 'Content-Type: application/json' -d '{"description":"New text"}'
 
-## Summarize and prioritize a project
+## Summarize and prioritize
 
-Each project's board shows a Summary and Suggested Priorities above the lanes.
-Agents write them; a human reads them. When the user asks you to summarize or
-prioritize a project, or what to work on next:
+The board shows a Summary and Suggested Priorities above the lanes: one pair
+per project, and one for the whole board (shown when "All projects" is
+selected). Agents write them; a human reads them. When the user asks you to
+summarize or prioritize a project (or all projects), or what to work on next:
 
 1. Read every outstanding card: GET /api/cards?projectId=1&open=true&format=llm
-   (GET /api/cards/12?format=llm for the full text of one).
-2. Write both as short markdown for a human who has not looked at the board:
-   - summary: where the outstanding work stands (in progress, waiting on a
-     human, queued), grouped by theme rather than card by card.
-   - priorities: a numbered list, most important first (about 3-5), each with
-     the card and a one-line reason. Lead with what to work on next.
-     Link cards as [#12](/card/12).
-3. Save them (only the fields you send change; a blank value clears one):
+   (leave out projectId for all projects; GET /api/cards/12?format=llm for the
+   full text of one). Finished cards: GET /api/cards?projectId=1&status=done.
+2. Write the summary in daily standup format: short markdown for a human who
+   has not looked at the board, with three bold headings and a few bullets each:
+   **Done**      what was finished since the last summary (its Updated time is
+                 in the summary endpoint; with none, the last day or so).
+                 "Nothing new" if nothing was.
+   **Doing**     what is in progress now and what is up next, grouped by theme
+                 rather than card by card.
+   **Blockers**  what is stuck or waiting on a human (needs-feedback cards and
+                 their question). "None" if there are none.
+3. Write the priorities: a numbered list, most important first (about 3-5), each
+   with the card and a one-line reason. Lead with what to work on next; blockers
+   usually come first. Link cards as [#12](/card/12).
+4. Save them (only the fields you send change; a blank value clears one):
   curl -X PUT $BASE/api/projects/1/summary -H 'Content-Type: application/json' \
-    -d '{"summary":"...markdown...","priorities":"1. ...markdown...","author":"agent-name"}'
-4. Give the user the same recommendation in your reply.
+    -d '{"summary":"**Done**\n- ...\n\n**Doing**\n- ...\n\n**Blockers**\n- ...","priorities":"1. ...","author":"agent-name"}'
+   For all projects, PUT $BASE/api/summary with the same body: name the project
+   on every bullet and rank the priorities across projects.
+5. Give the user the same standup and recommendation in your reply.
 
 It is not refreshed automatically: rewrite it each time you are asked.
 
@@ -75,4 +86,4 @@ It is not refreshed automatically: rewrite it each time you are asked.
 If you have the agent_kanban repo or its agent-kanban skill, the kanban.py
 script wraps all of this. Point it at this server with KANBAN_URL=<base URL>:
   kanban.py projects | cards --project 1 [--open] | show 12 | create | status 12 done | comment 12 "..." | ask 12 "..."
-  kanban.py summary 1 | summarize 1 --summary @summary.md --priorities @priorities.md
+  kanban.py summary 1 | summarize 1 --summary @summary.md --priorities @priorities.md   (--all instead of 1: whole board)

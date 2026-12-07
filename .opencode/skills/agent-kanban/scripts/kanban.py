@@ -208,8 +208,21 @@ def cmd_categories(a):
             print("   " + card_line(card))
 
 
+def summary_scope(s):
+    return f"Project #{s['projectId']} {s.get('projectName') or ''}" if s.get("projectId") else "All projects (whole board)"
+
+
+def summary_path(a):
+    """API path of the briefing: the whole board's with --all, else a project's."""
+    if a.all:
+        if a.project is not None:
+            raise ApiError("pass either a project ID or --all, not both")
+        return "/api/summary"
+    return f"/api/projects/{project_or_default(a.project)}/summary"
+
+
 def print_summary(s):
-    print(f"Project #{s.get('projectId')} {s.get('projectName') or ''}")
+    print(summary_scope(s))
     if s.get("updatedAt"):
         print(f"Updated: {s['updatedAt'][:16].replace('T', ' ')}" + (f" by {s['author']}" if s.get("author") else ""))
     else:
@@ -220,18 +233,18 @@ def print_summary(s):
 
 def cmd_summary(a):
     """Show the summary and suggested priorities that humans see above the project's board."""
-    project = project_or_default(a.project)
+    path = summary_path(a)
     if not a.json:
-        text = get_llm(f"/api/projects/{project}/summary")
+        text = get_llm(path)
         if text is not None:
             return print(text)
-    s = call("GET", f"/api/projects/{project}/summary")
+    s = call("GET", path)
     print(json.dumps(s, indent=2)) if a.json else print_summary(s)
 
 
 def cmd_summarize(a):
     """Write the project's summary and/or suggested priorities (markdown, shown to humans above the board)."""
-    project = project_or_default(a.project)
+    path = summary_path(a)
     if a.summary is None and a.priorities is None:
         raise ApiError("nothing to write; pass --summary and/or --priorities (text, @file, or - for stdin)")
     if a.summary == "-" and a.priorities == "-":
@@ -241,12 +254,12 @@ def cmd_summarize(a):
         body["summary"] = read_text_or_file(a.summary)
     if a.priorities is not None:
         body["priorities"] = read_text_or_file(a.priorities)
-    s = call("PUT", f"/api/projects/{project}/summary", body)
+    s = call("PUT", path, body)
     if a.json:
         return print(json.dumps(s, indent=2))
     written = " and ".join(n for n in ("summary", "priorities") if n in body)
-    print(f"wrote {written} for project #{s.get('projectId')} {s.get('projectName') or ''}; "
-          f"shown at {BASE}/kanban with that project selected")
+    where = "that project" if s.get("projectId") else '"All projects"'
+    print(f"wrote {written} for {summary_scope(s)}; shown at {BASE}/kanban with {where} selected")
 
 
 def cmd_create(a):
@@ -368,11 +381,13 @@ def build_parser():
     sp = add("categories", cmd_categories, "list a project's categories with their cards")
     sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
 
-    sp = add("summary", cmd_summary, "show a project's summary and suggested priorities")
+    sp = add("summary", cmd_summary, "show a project's (or with --all the whole board's) summary and suggested priorities")
     sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
+    sp.add_argument("--all", action="store_true", help="the board-wide briefing covering all projects")
 
     sp = add("summarize", cmd_summarize, "write a project's summary and/or suggested priorities (markdown, for humans)")
     sp.add_argument("project", type=int, nargs="?", help="project ID (default: $KANBAN_PROJECT or PROJECTS.md)")
+    sp.add_argument("--all", action="store_true", help="the board-wide briefing covering all projects")
     sp.add_argument("--summary", help="markdown text, @file, or - to read stdin")
     sp.add_argument("--priorities", help="markdown text, @file, or - to read stdin")
     sp.add_argument("--author", default=OWNER)

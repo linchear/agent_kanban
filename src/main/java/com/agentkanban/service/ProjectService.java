@@ -2,8 +2,10 @@ package com.agentkanban.service;
 
 import com.agentkanban.dto.ProjectDTO;
 import com.agentkanban.dto.ProjectSummaryDTO;
+import com.agentkanban.model.BoardSummary;
 import com.agentkanban.model.Card;
 import com.agentkanban.model.Project;
+import com.agentkanban.repository.BoardSummaryRepository;
 import com.agentkanban.repository.CardRepository;
 import com.agentkanban.repository.ProjectRepository;
 import com.agentkanban.util.DTOMapper;
@@ -27,6 +29,9 @@ public class ProjectService {
     
     @Autowired
     private CardRepository cardRepository;
+    
+    @Autowired
+    private BoardSummaryRepository boardSummaryRepository;
     
     public List<ProjectDTO> getAllProjects() {
         return projectRepository.findAll().stream()
@@ -95,6 +100,37 @@ public class ProjectService {
         project.setSummaryAuthor(DTOMapper.normalizeText(update.getAuthor()));
         project.setSummaryUpdatedAt(LocalDateTime.now());
         return DTOMapper.toProjectSummaryDTO(projectRepository.save(project));
+    }
+    
+    /** The briefing for the whole board (all projects together); empty until an agent writes it. */
+    public ProjectSummaryDTO getBoardSummary() {
+        return toBoardSummaryDTO(boardSummaryRepository.findById(BoardSummary.ID).orElseGet(BoardSummary::new));
+    }
+    
+    /** As {@link #updateSummary}, for the single board-wide briefing. */
+    public ProjectSummaryDTO updateBoardSummary(ProjectSummaryDTO update) {
+        if (update == null || (update.getSummary() == null && update.getPriorities() == null)) {
+            throw new IllegalArgumentException("Send \"summary\" and/or \"priorities\" (markdown text)");
+        }
+        BoardSummary board = boardSummaryRepository.findById(BoardSummary.ID).orElseGet(BoardSummary::new);
+        if (update.getSummary() != null) {
+            board.setSummary(briefingText("summary", update.getSummary()));
+        }
+        if (update.getPriorities() != null) {
+            board.setPriorities(briefingText("priorities", update.getPriorities()));
+        }
+        board.setAuthor(DTOMapper.normalizeText(update.getAuthor()));
+        board.setUpdatedAt(LocalDateTime.now());
+        return toBoardSummaryDTO(boardSummaryRepository.save(board));
+    }
+    
+    private static ProjectSummaryDTO toBoardSummaryDTO(BoardSummary board) {
+        ProjectSummaryDTO dto = new ProjectSummaryDTO(); // projectId and projectName stay null: all projects
+        dto.setSummary(board.getSummary());
+        dto.setPriorities(board.getPriorities());
+        dto.setAuthor(board.getAuthor());
+        dto.setUpdatedAt(board.getUpdatedAt());
+        return dto;
     }
     
     private Project findProject(Long id) {

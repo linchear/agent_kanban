@@ -1,8 +1,10 @@
 package com.agentkanban.service;
 
 import com.agentkanban.dto.ProjectSummaryDTO;
+import com.agentkanban.model.BoardSummary;
 import com.agentkanban.model.Card;
 import com.agentkanban.model.Project;
+import com.agentkanban.repository.BoardSummaryRepository;
 import com.agentkanban.repository.CardRepository;
 import com.agentkanban.repository.ProjectRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,9 @@ class ProjectServiceTest {
 
     @Mock
     private CardRepository cardRepository;
+
+    @Mock
+    private BoardSummaryRepository boardSummaryRepository;
 
     @InjectMocks
     private ProjectService projectService;
@@ -101,5 +106,26 @@ class ProjectServiceTest {
     void testSummary_UnknownProject() {
         when(projectRepository.findById(9L)).thenReturn(Optional.empty());
         assertThrows(java.util.NoSuchElementException.class, () -> projectService.getSummary(9L));
+    }
+
+    @Test
+    void testBoardSummary_EmptyUntilWrittenThenPartialUpdates() {
+        when(boardSummaryRepository.findById(BoardSummary.ID)).thenReturn(Optional.empty());
+        ProjectSummaryDTO empty = projectService.getBoardSummary();
+        assertNull(empty.getProjectId());
+        assertNull(empty.getSummary());
+        assertNull(empty.getUpdatedAt());
+
+        when(boardSummaryRepository.save(any(BoardSummary.class))).thenAnswer(call -> call.getArgument(0));
+        ProjectSummaryDTO update = new ProjectSummaryDTO();
+        update.setPriorities("1. hockey first");
+        update.setAuthor("claude");
+        ProjectSummaryDTO result = projectService.updateBoardSummary(update);
+
+        assertEquals("1. hockey first", result.getPriorities());
+        assertNull(result.getSummary());
+        assertEquals("claude", result.getAuthor());
+        assertNotNull(result.getUpdatedAt());
+        assertThrows(IllegalArgumentException.class, () -> projectService.updateBoardSummary(new ProjectSummaryDTO()));
     }
 }

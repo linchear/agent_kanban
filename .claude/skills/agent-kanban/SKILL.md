@@ -1,6 +1,6 @@
 ---
 name: agent_kanban
-description: Track work on the Agent Kanban board (cards, projects, categories, comments) through its REST API, including asking a human for feedback via the Needs Feedback lane. Use when asked to log, update, look up or report on tasks/features/progress on the kanban board, when asked to summarize or prioritize a project or recommend what to work on next, when you need human input on a task, or at the start and end of any piece of project work that should be tracked there.
+description: Track work on the Agent Kanban board (cards, projects, categories, comments) through its REST API, including asking a human for feedback via the Needs Feedback lane. Use when asked to log, update, look up or report on tasks/features/progress on the kanban board, when asked to summarize or prioritize a project (or all projects) or recommend what to work on next, when you need human input on a task, or at the start and end of any piece of project work that should be tracked there.
 ---
 
 # Agent Skill for Agent Kanban System
@@ -34,8 +34,8 @@ All commands (`kanban.py <command> --help` for details):
 | `cards [--project N] [--status S] [--owner O] [--category C] [--open]` | List/filter cards; `--open` leaves out `done` and `cancel` |
 | `show ID` | One card with comments and history |
 | `categories PROJECT_ID` | A project's categories with their cards |
-| `summary [PROJECT_ID]` | Show a project's summary and suggested priorities |
-| `summarize [PROJECT_ID] [--summary TEXT] [--priorities TEXT] [--author A]` | Write the summary and/or suggested priorities shown above the board (`@file` reads a file) |
+| `summary [PROJECT_ID \| --all]` | Show a project's summary and suggested priorities (`--all`: the whole board's) |
+| `summarize [PROJECT_ID \| --all] [--summary TEXT] [--priorities TEXT] [--author A]` | Write the summary and/or suggested priorities shown above the board (`@file` reads a file) |
 | `create --project N --title T --description D [--category C] [--owner O] [--status S] [--parent P]` | Create a card (a sub-task if `--parent` is given) |
 | `status ID STATUS` | Move a card between statuses |
 | `comment ID TEXT [--author A]` | Add a comment |
@@ -75,21 +75,31 @@ $S/kanban.py status 15 in-progress    # resume
 
 ## Summarize and prioritize a project
 
-Each project's board shows two panels above the lanes, written by agents and read by the human: **Summary** (where the project stands) and **Suggested Priorities** (what to work on next). When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh both:
+The board shows two panels above the lanes, written by agents and read by the human: **Summary** (where the work stands, as a daily standup) and **Suggested Priorities** (what to work on next). There is one pair per project, and one for the whole board, shown when "All projects" is selected. When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh that project's pair; when they ask about **all projects** or the whole board, refresh the board-wide pair with `--all`:
 
 ```bash
 S=~/.claude/skills/agent-kanban/scripts
 $S/kanban.py cards --project 1 --open     # every outstanding card (needs-feedback, backlog, todo, in-progress)
+$S/kanban.py cards --project 1 --status done   # finished cards, for the "Done" part
 $S/kanban.py show 15                      # read a card in full when its one-line entry is not enough
 $S/kanban.py summary 1                    # what the board currently shows, and when it was written
 $S/kanban.py summarize 1 --summary @summary.md --priorities @priorities.md
+
+$S/kanban.py cards --open                 # all projects: every outstanding card on the board
+$S/kanban.py summary --all
+$S/kanban.py summarize --all --summary @summary.md --priorities @priorities.md
 ```
 
 1. Work out the project (see "Which project" below) and read **all** its outstanding cards with `cards --open`; open the ones you need with `show`. Don't summarize from memory or from the previous summary.
-2. Write the **summary**: a short status of the outstanding work for someone who has not looked at the board. What is in progress, what is waiting on the human (`needs-feedback`), what is queued, grouped by theme or category rather than card by card. A few sentences or bullets; counts help.
-3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Questions parked in `needs-feedback` usually come first, since only the human can clear them. Start with your single recommendation for what to do next.
+2. Write the **summary** in **daily standup format**, for someone who has not looked at the board. Three bold headings with a few short bullets each:
+   - **Done**: what was finished since the last summary (its `Updated` time is in `summary`; with none, the last day or so). `show` gives a card's updated time. Write "Nothing new" if nothing was.
+   - **Doing**: what is in progress now, and what is up next from `todo`/`backlog`. Group by theme rather than listing every card.
+   - **Blockers**: what is stuck or waiting on the human (`needs-feedback` cards and their question, other dependencies). Write "None" if there are none.
+3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Blockers usually come first, since only the human can clear them. Start with your single recommendation for what to do next.
 4. Save both with `summarize` (text, `@file`, or `-` for stdin; write the files in a temp directory, not the repo). Only the fields you pass change; a blank value clears one.
-5. Tell the user the same thing in your reply: the summary in brief and your recommendation for what to work on next.
+5. Tell the user the same thing in your reply: the standup in brief and your recommendation for what to work on next.
+
+For **all projects** (`--all`) the format is the same, but name the project on every bullet and priority, cover each project that has outstanding work, and rank the priorities across projects. It is separate from the per-project pairs: writing one does not change the other.
 
 Both fields are GitHub-flavoured markdown, max 10,000 characters each, but keep them short: they sit above the board. Link cards as `[#15](/card/15)` so the reader can click through. Write for the human, not for agents: no IDs without a title, no API talk. The board notes who wrote the briefing and when, so don't add a date yourself. Rewrite it whenever the user asks again; it is not updated automatically as cards move.
 
@@ -233,6 +243,8 @@ Content-Type: application/json
 }
 ```
 Both return `{ "projectId", "projectName", "summary", "priorities", "author", "updatedAt" }` (`null` until written). On `PUT` only the fields you send change and a blank value clears one; at least one of `summary`/`priorities` is required; each is limited to 10,000 characters. To set only the priorities you can also `PUT /api/projects/{projectId}/priorities` with the markdown as a `text/plain` body (optional `?author=`). `GET /api/projects` includes the same text as `summary`, `priorities`, `summaryAuthor` and `summaryUpdatedAt`. `PUT /api/projects/{id}` (name/description) never changes them.
+
+`GET /api/summary` and `PUT /api/summary` are the same for the **whole board** (all projects together, shown when "All projects" is selected): same body and response, with `projectId` and `projectName` `null`.
 
 ### 12. Outstanding Cards
 ```http
