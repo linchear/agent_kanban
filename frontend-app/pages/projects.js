@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Layout from './_layout';
 import useLiveUpdates from '../components/useLiveUpdates';
 import ConfirmModal from '../components/ConfirmModal';
+import { API } from '../lib/config';
 
 export default function Projects() {
   const [projects, setProjects] = useState([]);
@@ -18,7 +19,7 @@ export default function Projects() {
 
   const fetchProjects = useCallback(async (isRefresh = false) => {
     try {
-      const res = await fetch('http://localhost:8080/api/projects');
+      const res = await fetch(`${API}/projects`);
       if (!res.ok) throw new Error('Failed to fetch projects');
       setProjects(await res.json());
     } catch (err) {
@@ -37,7 +38,7 @@ export default function Projects() {
   const handleCreateProject = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:8080/api/projects', {
+      const res = await fetch(`${API}/projects`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -59,7 +60,7 @@ export default function Projects() {
   const handleUpdateProject = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`http://localhost:8080/api/projects/${editingProject.id}`, {
+      const res = await fetch(`${API}/projects/${editingProject.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -79,7 +80,7 @@ export default function Projects() {
 
   const handleDeleteProject = async (id) => {
     try {
-      const res = await fetch(`http://localhost:8080/api/projects/${id}`, {
+      const res = await fetch(`${API}/projects/${id}`, {
         method: 'DELETE',
       });
       

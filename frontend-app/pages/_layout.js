@@ -22,7 +22,9 @@ export default function Layout({ children, live }) {
       </main>
 
       <footer className="footer">
-        <p>Agent Kanban System &copy; {new Date().getFullYear()}</p>
+        <p>
+          Agent Kanban System &copy; {new Date().getFullYear()} &middot; <a href="/llms.txt">Agent guide (llms.txt)</a>
+        </p>
       </footer>
 
       <style jsx>{`

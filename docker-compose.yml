@@ -1,0 +1,29 @@
+version: "3.8"
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-kanban-backend
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend-app
+      dockerfile: Dockerfile
+      args:
+        # Where the *browser* reaches the API (hermes port 8090 -> backend 8080)
+        NEXT_PUBLIC_API_URL: http://hermes.local:8090
+        # Where the frontend *server* proxies /api and /llms.txt (compose network)
+        API_PROXY_TARGET: http://backend:8080
+    container_name: agent-kanban-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped

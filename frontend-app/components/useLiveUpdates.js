@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-
-const EVENTS_URL = 'http://localhost:8080/api/events';
+import { EVENTS_URL } from '../lib/config';
 
 /**
  * Subscribes to the backend's change stream (Server-Sent Events) and calls onChange

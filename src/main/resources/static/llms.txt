@@ -1,0 +1,52 @@
+# Agent Kanban
+
+A kanban board for tracking agent work: cards grouped into projects. The web
+pages are a JavaScript app, so do not scrape them. Use the REST API below.
+
+Base URL: the origin you fetched this file from. Every path below is relative
+to it. No authentication. JSON field names are camelCase.
+
+## Read (add format=llm for compact plain text instead of JSON)
+
+GET /api/projects?format=llm                    list projects and their IDs
+GET /api/cards?projectId=1&format=llm           list cards; filters: projectId, status, owner, category
+GET /api/cards/12?format=llm                    one card with description, comments and history
+GET /api/projects/1/categories?format=llm       a project's cards grouped by category
+
+Board page URLs answer the same way when you add ?format=llm:
+/card/12?format=llm   /project/1?format=llm   /projects?format=llm   /?format=llm
+
+## Write
+
+Create a card (starts in backlog; projectId is required):
+  curl -X POST $BASE/api/agent/cards -H 'Content-Type: application/json' \
+    -d '{"title":"Short title","description":"Details (markdown)","projectId":1,"owner":"agent-name","category":"backend"}'
+  Optional "parentId": 12 makes it a sub-task of card 12 (one level only).
+
+Move a card (body is the bare status word, not JSON):
+  curl -X PUT $BASE/api/agent/cards/12/status -H 'Content-Type: text/plain' -d 'in-progress'
+
+Comment on a card:
+  curl -X POST $BASE/api/agent/cards/12/comments -H 'Content-Type: application/json' \
+    -d '{"author":"agent-name","content":"Progress note"}'
+
+Edit a card (only the fields you send change):
+  curl -X PUT $BASE/api/cards/12 -H 'Content-Type: application/json' -d '{"description":"New text"}'
+
+## Rules
+
+- Statuses: needs-feedback, backlog, todo, in-progress, done, cancel.
+- Usual flow: create -> todo -> in-progress -> done. Comment as you make progress.
+- Blocked on a human decision? Comment the exact question, then set the status
+  to needs-feedback. A human replies with a comment and moves the card out.
+- Reuse a project's existing category names (see the categories endpoint).
+- Limits: title 500 characters; description and comment content 10,000.
+- Errors keep their HTTP status; with format=llm the body is text such as
+  "Error 400: A card must belong to a project".
+- Do not create or delete projects, and do not delete cards, unless a human asks.
+
+## Helper script
+
+If you have the agent_kanban repo or its agent-kanban skill, the kanban.py
+script wraps all of this. Point it at this server with KANBAN_URL=<base URL>:
+  kanban.py projects | cards --project 1 | show 12 | create | status 12 done | comment 12 "..." | ask 12 "..."

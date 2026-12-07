@@ -1,0 +1,14 @@
+node_modules
+frontend-app
+data
+.git
+.idea
+.claude
+.opencode
+*.md
+target/classes
+target/test-classes
+target/maven-*
+target/site
+frontend-app/.next
+frontend-app/out

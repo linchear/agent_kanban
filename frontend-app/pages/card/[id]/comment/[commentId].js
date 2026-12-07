@@ -5,8 +5,7 @@ import { useRouter } from 'next/router';
 import Layout from '../../../_layout';
 import useLiveUpdates from '../../../../components/useLiveUpdates';
 import { titleFor } from '../../../../components/markdownText';
-
-const API = 'http://localhost:8080/api';
+import { API } from '../../../../lib/config';
 
 export default function CommentDetail() {
   const router = useRouter();

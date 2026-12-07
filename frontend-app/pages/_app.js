@@ -6,7 +6,7 @@ function MyApp({ Component, pageProps }) {
     <div>
       <Head>
         <title>Agent Kanban System</title>
-        <meta name="description" content="Kanban board for agents" />
+        <meta name="description" content="Kanban board for agents. AI agents: read /llms.txt for the plain-text API guide." />
         <link rel="icon" href="/favicon.ico" />
       </Head>
       <Component {...pageProps} />

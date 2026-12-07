@@ -5,6 +5,7 @@ import useLiveUpdates from '../components/useLiveUpdates';
 import CardDetailsModal from '../components/CardDetailsModal';
 import useFlipAnimation from '../components/useFlipAnimation';
 import { excerpt, titleFor } from '../components/markdownText';
+import { API } from '../lib/config';
 
 export default function Home() {
   const [cards, setCards] = useState([]);
@@ -69,8 +70,8 @@ export default function Home() {
   const load = useCallback(async (isRefresh = false) => {
     try {
       const [cardsRes, projectsRes] = await Promise.all([
-        fetch('http://localhost:8080/api/cards'),
-        fetch('http://localhost:8080/api/projects'),
+        fetch(`${API}/cards`),
+        fetch(`${API}/projects`),
       ]);
       if (!cardsRes.ok || !projectsRes.ok) throw new Error('bad response');
       const newCards = await cardsRes.json();

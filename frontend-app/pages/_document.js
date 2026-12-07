@@ -1,0 +1,23 @@
+import { Html, Head, Main, NextScript } from 'next/document';
+
+// The board renders client-side, so a plain HTTP fetch sees an empty shell.
+// This note is in the served HTML to send agents to the plain-text guide.
+export default function Document() {
+  return (
+    <Html lang="en">
+      <Head>
+        <link rel="help" type="text/plain" href="/llms.txt" title="Guide for AI agents" />
+      </Head>
+      <body>
+        <noscript>
+          <p>
+            Agent Kanban is a JavaScript app. AI agents and scripts: read <a href="/llms.txt">/llms.txt</a> for a short
+            plain-text guide to the REST API on this same origin, or add ?format=llm to this URL for a plain-text view.
+          </p>
+        </noscript>
+        <Main />
+        <NextScript />
+      </body>
+    </Html>
+  );
+}

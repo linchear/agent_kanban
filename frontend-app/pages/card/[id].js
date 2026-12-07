@@ -7,8 +7,8 @@ import ConfirmModal from '../../components/ConfirmModal';
 import useLiveUpdates from '../../components/useLiveUpdates';
 import Markdown from '../../components/Markdown';
 import { titleFor } from '../../components/markdownText';
+import { API } from '../../lib/config';
 
-const API = 'http://localhost:8080/api';
 const STATUSES = ['needs-feedback', 'backlog', 'todo', 'in-progress', 'done', 'cancel'];
 
 export default function CardDetail() {

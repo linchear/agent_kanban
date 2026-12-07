@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Layout from '../_layout';
 import useLiveUpdates from '../../components/useLiveUpdates';
+import { API } from '../../lib/config';
 
 export default function ProjectDetail() {
   const router = useRouter();
@@ -14,7 +15,7 @@ export default function ProjectDetail() {
   const fetchProject = useCallback(async (isRefresh = false) => {
     if (!id) return;
     try {
-      const res = await fetch(`http://localhost:8080/api/projects/${id}`);
+      const res = await fetch(`${API}/projects/${id}`);
       if (res.status === 404 && isRefresh) {
         setError('This project has been deleted.');
         return;
