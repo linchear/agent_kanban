@@ -50,12 +50,12 @@ Tips:
 
 ## Summarize and prioritize a project
 
-The board shows two panels above the lanes, written by agents and read by the human: **Summary** (where the work stands, as a daily standup) and **Suggested Priorities** (what to work on next). There is one pair per project, and one for the whole board, shown when "All projects" is selected. When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh that project's pair; when they ask about **all projects** or the whole board, refresh the board-wide pair with `--all`:
+The board shows two panels above the lanes, written by agents and read by the human: **Summary** (an executive summary of where the work stands) and **Suggested Priorities** (what to work on next). There is one pair per project, and one for the whole board, shown when "All projects" is selected. When the user asks you to **summarize** or **prioritize** this project (or asks "what should I work on next?"), refresh that project's pair; when they ask about **all projects** or the whole board, refresh the board-wide pair with `--all`:
 
 ```bash
 S=.claude/skills/agent-kanban/scripts
 $S/kanban.py cards --project 1 --open     # every outstanding card (needs-feedback, backlog, todo, in-progress)
-$S/kanban.py cards --project 1 --status done   # finished cards, for the "Done" part
+$S/kanban.py cards --project 1 --status done   # finished cards, for recent progress
 $S/kanban.py show 15                      # read a card in full when its one-line entry is not enough
 $S/kanban.py summary 1                    # what the board currently shows, and when it was written
 $S/kanban.py summarize 1 --summary @summary.md --priorities @priorities.md
@@ -66,15 +66,15 @@ $S/kanban.py summarize --all --summary @summary.md --priorities @priorities.md
 ```
 
 1. Work out the project (see [PROJECTS.md](PROJECTS.md)) and read **all** its outstanding cards with `cards --open`; open the ones you need with `show`. Don't summarize from memory or from the previous summary.
-2. Write the **summary** in **daily standup format**, for someone who has not looked at the board. Three bold headings with a few short bullets each:
-   - **Done**: what was finished since the last summary (its `Updated` time is in `summary`; with none, the last day or so). `show` gives a card's updated time. Write "Nothing new" if nothing was.
-   - **Doing**: what is in progress now, and what is up next from `todo`/`backlog`. Group by theme rather than listing every card.
-   - **Blockers**: what is stuck or waiting on the human (`needs-feedback` cards and their question, other dependencies). Write "None" if there are none.
-3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Blockers usually come first, since only the human can clear them. Start with your single recommendation for what to do next.
+2. Write the **summary** as an **executive summary**, for someone who has not looked at the board and has a minute to read it:
+   - Open with the bottom line in one or two sentences: the overall state of the work (moving, stalled, blocked) and the most important thing to know.
+   - Follow with at most 3-5 short bullets of what matters: notable progress since the last summary, what is in flight, and risks or decisions needed from the human (`needs-feedback` cards and their question).
+   - Stay high-level: themes and outcomes, not a card-by-card list or a status log. No headings. Leave out anything the reader would not act on or care about.
+3. Write the **priorities**: a numbered list, most important first, usually 3-5 items. Each item names the card(s) and gives the reason in one line (unblocks other cards, waiting on a decision, nearly done, small and valuable). Decisions waiting on the human usually come first, since only they can clear them. Start with your single recommendation for what to do next.
 4. Save both with `summarize` (text, `@file`, or `-` for stdin; write the files in a temp directory, not the repo). Only the fields you pass change; a blank value clears one.
-5. Tell the user the same thing in your reply: the standup in brief and your recommendation for what to work on next.
+5. Tell the user the same thing in your reply: the executive summary and your recommendation for what to work on next.
 
-For **all projects** (`--all`) the format is the same, but name the project on every bullet and priority, cover each project that has outstanding work, and rank the priorities across projects. It is separate from the per-project pairs: writing one does not change the other.
+For **all projects** (`--all`) the format is the same, but give the bottom line for the board as a whole, name the project on every bullet and priority, cover each project that has outstanding work, and rank the priorities across projects. It is separate from the per-project pairs: writing one does not change the other.
 
 Both fields are GitHub-flavoured markdown, max 10,000 characters each, but keep them short: they sit above the board. Link cards as `[#15](/card/15)` so the reader can click through. Write for the human, not for agents: no IDs without a title, no API talk. The board notes who wrote the briefing and when, so don't add a date yourself. Rewrite it whenever the user asks again; it is not updated automatically as cards move.
 

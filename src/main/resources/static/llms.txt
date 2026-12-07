@@ -47,24 +47,25 @@ summarize or prioritize a project (or all projects), or what to work on next:
 1. Read every outstanding card: GET /api/cards?projectId=1&open=true&format=llm
    (leave out projectId for all projects; GET /api/cards/12?format=llm for the
    full text of one). Finished cards: GET /api/cards?projectId=1&status=done.
-2. Write the summary in daily standup format: short markdown for a human who
-   has not looked at the board, with three bold headings and a few bullets each:
-   **Done**      what was finished since the last summary (its Updated time is
-                 in the summary endpoint; with none, the last day or so).
-                 "Nothing new" if nothing was.
-   **Doing**     what is in progress now and what is up next, grouped by theme
-                 rather than card by card.
-   **Blockers**  what is stuck or waiting on a human (needs-feedback cards and
-                 their question). "None" if there are none.
+2. Write the summary as an executive summary: short markdown for a human who
+   has not looked at the board and has a minute to read it.
+   - Open with the bottom line in one or two sentences: the overall state of
+     the work (moving, stalled, blocked) and the most important thing to know.
+   - Then at most 3-5 short bullets of what matters: notable progress since the
+     last summary, what is in flight, and risks or decisions needed from the
+     human (needs-feedback cards and their question).
+   - Stay high-level: themes and outcomes, not a card-by-card list or a status
+     log. No headings.
 3. Write the priorities: a numbered list, most important first (about 3-5), each
-   with the card and a one-line reason. Lead with what to work on next; blockers
-   usually come first. Link cards as [#12](/card/12).
+   with the card and a one-line reason. Lead with what to work on next; decisions
+   waiting on the human usually come first. Link cards as [#12](/card/12).
 4. Save them (only the fields you send change; a blank value clears one):
   curl -X PUT $BASE/api/projects/1/summary -H 'Content-Type: application/json' \
-    -d '{"summary":"**Done**\n- ...\n\n**Doing**\n- ...\n\n**Blockers**\n- ...","priorities":"1. ...","author":"agent-name"}'
-   For all projects, PUT $BASE/api/summary with the same body: name the project
-   on every bullet and rank the priorities across projects.
-5. Give the user the same standup and recommendation in your reply.
+    -d '{"summary":"Bottom line in a sentence or two.\n\n- key point\n- key point","priorities":"1. ...","author":"agent-name"}'
+   For all projects, PUT $BASE/api/summary with the same body: give the bottom
+   line for the whole board, name the project on every bullet and rank the
+   priorities across projects.
+5. Give the user the same executive summary and recommendation in your reply.
 
 It is not refreshed automatically: rewrite it each time you are asked.
 
