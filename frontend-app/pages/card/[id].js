@@ -8,8 +8,7 @@ import useLiveUpdates from '../../components/useLiveUpdates';
 import Markdown from '../../components/Markdown';
 import { titleFor } from '../../components/markdownText';
 import { API } from '../../lib/config';
-
-const STATUSES = ['needs-feedback', 'backlog', 'todo', 'in-progress', 'done', 'cancel'];
+import { STATUSES, statusKey, statusLabel } from '../../lib/status';
 
 export default function CardDetail() {
   const router = useRouter();
@@ -67,7 +66,7 @@ export default function CardDetail() {
       title: card.title || '',
       owner: card.owner || '',
       description: card.description || '',
-      status: STATUSES.includes(card.status) ? card.status : 'backlog',
+      status: statusKey(card.status),
       category: card.category || '',
       projectId: card.projectId ? String(card.projectId) : '',
     });
@@ -139,33 +138,33 @@ export default function CardDetail() {
 
   return (
     <Layout live={live}>
-      <div className="container">
+      <div className="container narrow">
         <Head>
           <title>{titleFor(card)} - Agent Kanban</title>
         </Head>
 
         {editing ? (
-          <form className="card-detail" onSubmit={handleSave}>
+          <form className="panel card-detail" onSubmit={handleSave}>
             <h1>Edit Card</h1>
-            <label>Title
+            <label className="field">Title
               <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required />
             </label>
-            <label>Description
+            <label className="field">Description
               <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} required />
               <span className="hint">Markdown supported: headings, lists, tables, task lists, code blocks, links.</span>
             </label>
-            <label>Owner
+            <label className="field">Owner
               <input value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })} required />
             </label>
-            <label>Status
+            <label className="field">Status
               <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
-                {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                {STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
               </select>
             </label>
-            <label>Category (optional, free-form)
+            <label className="field">Category (optional, free-form)
               <input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} />
             </label>
-            <label>Project
+            <label className="field">Project
               <select value={form.projectId} onChange={e => setForm({ ...form, projectId: e.target.value })} required>
                 <option value="" disabled>Select a project...</option>
                 {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -178,45 +177,62 @@ export default function CardDetail() {
             </div>
           </form>
         ) : (
-          <div className="card-detail">
-            <h1>{titleFor(card)}</h1>
-            <div className="description">
-              <strong>Description:</strong>
-              <div className="description-body">
-                {card.description ? <Markdown>{card.description}</Markdown> : <span className="muted">None</span>}
-              </div>
+          <div className="panel card-detail">
+            <div className="title-row">
+              <h1>{titleFor(card)}</h1>
+              <span className={`status ${statusKey(card.status)}`}>{statusLabel(card.status)}</span>
             </div>
-            <p><strong>Owner:</strong> {card.owner}</p>
-            <p><strong>Status:</strong>
-              <span className={`status ${card.status}`}>{card.status || 'backlog'}</span>
-            </p>
-            <p><strong>Category:</strong> {card.category || 'None'}</p>
-            <p><strong>Project:</strong> {projectName || (card.projectId ? `Project ${card.projectId}` : 'None - please assign a project')}</p>
-            {card.parentId && (
-              <p><strong>Parent:</strong>{' '}
-                <Link href={`/card/${card.parentId}`}>
-                  {parent ? titleFor(parent) : `Card ${card.parentId}`}
-                </Link>
-              </p>
-            )}
+            <dl className="facts">
+              <dt>Owner</dt>
+              <dd>{card.owner || '-'}</dd>
+              <dt>Project</dt>
+              <dd>
+                {card.projectId ? (
+                  <Link href={`/project/${card.projectId}`}>{projectName || `Project ${card.projectId}`}</Link>
+                ) : (
+                  <span className="muted">None - please assign a project</span>
+                )}
+              </dd>
+              <dt>Category</dt>
+              <dd>{card.category || <span className="muted">None</span>}</dd>
+              {card.parentId && (
+                <>
+                  <dt>Parent</dt>
+                  <dd>
+                    <Link href={`/card/${card.parentId}`}>
+                      {parent ? titleFor(parent) : `Card ${card.parentId}`}
+                    </Link>
+                  </dd>
+                </>
+              )}
+              <dt>Created</dt>
+              <dd>{new Date(card.createdAt).toLocaleString()}</dd>
+              <dt>Updated</dt>
+              <dd>{new Date(card.updatedAt).toLocaleString()}</dd>
+            </dl>
+
+            <h2 className="section-label">Description</h2>
+            <div className="description-body">
+              {card.description ? <Markdown>{card.description}</Markdown> : <span className="muted">None</span>}
+            </div>
+
             {children.length > 0 && (
-              <div>
-                <strong>Sub-tasks ({children.length}):</strong>
+              <>
+                <h2 className="section-label">Sub-tasks ({children.length})</h2>
                 <ul className="subtasks">
                   {children.map(ch => (
                     <li key={ch.id}>
                       <Link href={`/card/${ch.id}`}>{titleFor(ch)}</Link>
-                      <span className={`status ${ch.status}`}>{ch.status || 'backlog'}</span>
+                      <span className={`status small ${statusKey(ch.status)}`}>{statusLabel(ch.status)}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </>
             )}
-            <p><strong>Created:</strong> {new Date(card.createdAt).toLocaleString()}</p>
-            <p><strong>Updated:</strong> {new Date(card.updatedAt).toLocaleString()}</p>
+
             <div className="actions">
               <button className="btn primary" onClick={startEdit}>Edit</button>
-              <button className="btn danger" onClick={() => setConfirmDelete(true)}>Delete</button>
+              <button className="btn ghost-danger" onClick={() => setConfirmDelete(true)}>Delete</button>
             </div>
           </div>
         )}
@@ -241,10 +257,10 @@ export default function CardDetail() {
           </ul>
 
           <form className="comment-form" onSubmit={handleAddComment}>
-            <label>Author
+            <label className="field">Author
               <input value={commentForm.author} onChange={e => setCommentForm({ ...commentForm, author: e.target.value })} required />
             </label>
-            <label>Comment
+            <label className="field">Comment
               <textarea value={commentForm.content} onChange={e => setCommentForm({ ...commentForm, content: e.target.value })} required />
             </label>
             {commentError && <p className="form-error">{commentError}</p>}
@@ -263,59 +279,76 @@ export default function CardDetail() {
         />
 
         <style jsx>{`
-          .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-          }
-
           .card-detail {
             overflow-wrap: anywhere;
           }
 
-          label {
-            display: block;
-            margin-bottom: 14px;
-            font-weight: bold;
+          .title-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 18px;
           }
 
-          input, textarea, select {
-            display: block;
-            width: 100%;
-            margin-top: 4px;
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            font: inherit;
-            box-sizing: border-box;
+          .title-row h1 {
+            margin: 0;
+            font-size: 24px;
           }
 
-          textarea { min-height: 90px; }
-
-          .form-error { color: #c62828; }
-
-          .actions { display: flex; gap: 10px; margin-top: 20px; }
-
-          .comments {
-            margin-top: 30px;
+          .title-row .status {
+            margin-top: 5px;
           }
 
-          .muted { color: #888; }
+          .facts {
+            padding: 14px 16px;
+            border-radius: var(--radius);
+            background: var(--surface-sunken);
+            font-size: 14px;
+          }
+
+          .section-label {
+            margin: 24px 0 8px;
+            color: var(--text-3);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+          }
 
           .description-body {
-            margin: 6px 0 14px;
-            padding: 12px 14px;
-            background: white;
-            border: 1px solid #e0e0e0;
-            border-radius: 6px;
+            padding: 14px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
           }
 
-          .hint {
-            display: block;
-            margin-top: 4px;
-            color: #888;
-            font-size: 12px;
-            font-weight: normal;
+          .subtasks {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+          }
+
+          .subtasks li {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+          }
+
+          .subtasks :global(a) {
+            color: var(--accent);
+          }
+
+          .comments {
+            margin-top: 32px;
+          }
+
+          .comments h2 {
+            margin-top: 0;
           }
 
           .comment-list {
@@ -330,73 +363,52 @@ export default function CardDetail() {
 
           .comment-list :global(.comment-link) {
             display: block;
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px;
             padding: 12px 16px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            box-shadow: var(--shadow-sm);
             text-decoration: none;
             overflow-wrap: anywhere;
+            transition: border-color 0.15s, box-shadow 0.15s;
           }
 
           .comment-list :global(.comment-link:hover) {
-            border-color: #2196F3;
+            border-color: var(--accent);
+            box-shadow: var(--shadow-md);
           }
 
           .comment-meta {
             display: flex;
             justify-content: space-between;
             gap: 10px;
-            font-size: 13px;
-            color: #666;
             margin-bottom: 4px;
+            color: var(--text-3);
+            font-size: 12px;
+          }
+
+          .comment-meta strong {
+            color: var(--text);
+            font-size: 13px;
           }
 
           .comment-text {
             display: block;
+            font-size: 14px;
             white-space: pre-wrap;
           }
 
           .comment-form {
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            padding: 16px;
+            padding: 18px 20px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            background: var(--surface);
+            box-shadow: var(--shadow-sm);
           }
 
-          .subtasks {
-            margin: 6px 0 16px;
-            padding-left: 20px;
+          .comment-form textarea {
+            min-height: 80px;
           }
-
-          .subtasks li {
-            margin-bottom: 6px;
-          }
-
-          .btn {
-            padding: 8px 16px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            background: white;
-            cursor: pointer;
-          }
-          .btn.primary { background: #2196F3; border-color: #2196F3; color: white; }
-          .btn.danger { background: #e53935; border-color: #e53935; color: white; }
-
-          .status {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: bold;
-            margin-left: 10px;
-          }
-
-          .status.needs-feedback { background: #fce4ec; color: #d81b60; }
-          .status.backlog { background: #e3f2fd; color: #1976d2; }
-          .status.todo { background: #fff3e0; color: #ef6c00; }
-          .status.in-progress { background: #fff8e1; color: #ff8f00; }
-          .status.done { background: #e8f5e9; color: #388e3c; }
         `}</style>
       </div>
     </Layout>

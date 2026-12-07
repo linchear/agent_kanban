@@ -127,6 +127,7 @@ export default function Home() {
   const selectedProject = projects.find(p => String(p.id) === projectFilter) || null;
   const shownLanes = LANES.filter(lane => !hiddenLanes.has(lane.key));
 
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const laneTotal = key => visibleCards.filter(c => laneOf(c) === key).length;
 
   if (loading) return <div className="loading">Loading...</div>;
@@ -134,34 +135,21 @@ export default function Home() {
 
   return (
     <Layout live={live}>
-      <div className="container">
+      <div className="container wide">
         <Head>
           <title>Agent Kanban System</title>
           <meta name="description" content="Agent Kanban Management System" />
         </Head>
 
-        <div className="header-section">
-          <h1>Agent Kanban Dashboard</h1>
-        </div>
-        
-        <div className="stats">
-          <div className="stat-card">
-            <h2>Total Cards</h2>
-            <p>{cards.length}</p>
-          </div>
-          <div className="stat-card">
-            <h2>Total Projects</h2>
-            <p>{projects.length}</p>
-          </div>
-        </div>
-
-        <div className="cards-section">
-          <div className="section-header">
-            <h2>Active Cards</h2>
-            <a href="/projects" className="view-all-link">View All Projects</a>
+        <div className="page-head">
+          <div>
+            <h1>Board</h1>
+            <p className="page-sub">
+              {plural(cards.length, 'card')} across {plural(projects.length, 'project')}
+            </p>
           </div>
           <div className="filter-bar">
-            <label htmlFor="project-filter">Project:</label>
+            <label htmlFor="project-filter">Project</label>
             <select
               id="project-filter"
               value={projectFilter}
@@ -173,14 +161,16 @@ export default function Home() {
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
-            <span className="filter-count">{visibleCards.length} cards</span>
           </div>
+        </div>
+
+        <div className="cards-section">
           <ProjectBriefing
             project={selectedProject}
             board={projectFilter === 'all' ? boardSummary || {} : null}
           />
           <div className="lane-toggles" role="group" aria-label="Visible lanes">
-            <span className="lane-toggles-label">Lanes:</span>
+            <span className="lane-toggles-label">Lanes</span>
             {LANES.map(lane => {
               const on = !hiddenLanes.has(lane.key);
               return (
@@ -192,7 +182,7 @@ export default function Home() {
                   onClick={() => toggleLane(lane.key)}
                   title={on ? `Hide ${lane.label}` : `Show ${lane.label}`}
                 >
-                  <span className="chip-check" aria-hidden="true">{on ? '\u2713' : ''}</span>
+                  <span className="chip-dot" aria-hidden="true" />
                   {lane.label}
                   <span className="chip-count">{laneTotal(lane.key)}</span>
                 </button>
@@ -203,6 +193,7 @@ export default function Home() {
                 Show all
               </button>
             )}
+            <span className="filter-count">{plural(visibleCards.length, 'card')} shown</span>
           </div>
           <div className="swimlanes" ref={boardRef} style={{ '--lane-count': Math.max(shownLanes.length, 1) }}>
             {shownLanes.length === 0 && (
@@ -213,7 +204,10 @@ export default function Home() {
               return (
                 <div key={lane.key} className={`lane lane-${lane.key}`} data-lane={lane.key}>
                   <div className="lane-header">
-                    <span>{lane.label}</span>
+                    <span className="lane-name">
+                      <span className="lane-dot" aria-hidden="true" />
+                      {lane.label}
+                    </span>
                     <span className="lane-count">{laneCards.length}</span>
                   </div>
                   <div className="lane-body">
@@ -262,7 +256,7 @@ export default function Home() {
                               </div>
                               <div className="card-foot">
                                 <span className="owner">{card.owner}</span>
-                                <button type="button" className="details-btn" onClick={() => setDetailsId(card.id)}>
+                                <button type="button" className="btn small details-btn" onClick={() => setDetailsId(card.id)}>
                                   Details
                                 </button>
                               </div>
@@ -287,79 +281,36 @@ export default function Home() {
       />
 
       <style jsx>{`
-        .container {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 20px;
-        }
-        
-        .header-section {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 30px;
-        }
-        
-        .stats {
-          display: flex;
-          gap: 20px;
-          margin-bottom: 30px;
-        }
-        
-        .stat-card {
-          background: #f5f5f5;
-          padding: 20px;
-          border-radius: 8px;
-          flex: 1;
-          text-align: center;
-        }
-        
-        .stat-card h2 {
-          margin: 0 0 10px 0;
-          font-size: 16px;
-          color: #666;
-        }
-        
-        .stat-card p {
-          margin: 0;
-          font-size: 24px;
-          font-weight: bold;
-          color: #333;
-        }
-        
-        .section-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 20px;
-        }
-        
-        .view-all-link {
-          color: #2196F3;
-          text-decoration: none;
-          font-weight: bold;
-        }
-        
-        .view-all-link:hover {
-          text-decoration: underline;
-        }
-        
         .filter-bar {
           display: flex;
           align-items: center;
           gap: 10px;
-          margin-bottom: 16px;
+        }
+
+        .filter-bar label {
+          color: var(--text-2);
+          font-size: 13px;
+          font-weight: 600;
         }
 
         .filter-bar select {
-          padding: 6px 10px;
-          border: 1px solid #ccc;
-          border-radius: 4px;
+          min-width: 180px;
+          max-width: 100%;
+          padding: 8px 11px;
+          border: 1px solid var(--border-strong);
+          border-radius: var(--radius-sm);
+          background: var(--surface);
+          color: var(--text);
+          font: inherit;
+          font-size: 14px;
+          box-shadow: var(--shadow-sm);
+          cursor: pointer;
         }
 
-        .filter-count {
-          color: #666;
-          font-size: 14px;
+        .filter-bar select:focus {
+          outline: none;
+          border-color: var(--accent);
+          box-shadow: 0 0 0 3px var(--accent-ring);
         }
 
         .lane-toggles {
@@ -367,72 +318,97 @@ export default function Home() {
           flex-wrap: wrap;
           align-items: center;
           gap: 8px;
-          margin-bottom: 16px;
+          margin-bottom: 14px;
         }
 
         .lane-toggles-label {
-          color: #666;
-          font-size: 14px;
+          margin-right: 2px;
+          color: var(--text-3);
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
         }
+
+        .filter-count {
+          margin-left: auto;
+          color: var(--text-3);
+          font-size: 13px;
+        }
+
+        /* Each lane sets --st once; its chip, header dot and count are tinted from it */
+        .lane-chip-needs-feedback, .lane-needs-feedback { --st: var(--st-needs-feedback); }
+        .lane-chip-backlog, .lane-backlog { --st: var(--st-backlog); }
+        .lane-chip-todo, .lane-todo { --st: var(--st-todo); }
+        .lane-chip-in-progress, .lane-in-progress { --st: var(--st-in-progress); }
+        .lane-chip-done, .lane-done { --st: var(--st-done); }
+        .lane-chip-cancel, .lane-cancel { --st: var(--st-cancel); }
 
         .lane-chip {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
-          padding: 4px 10px;
-          border: 1px solid #ccc;
-          border-radius: 16px;
-          background: white;
-          color: #888;
+          gap: 7px;
+          padding: 4px 6px 4px 10px;
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          background: transparent;
+          color: var(--text-3);
           font: inherit;
           font-size: 13px;
+          font-weight: 550;
           cursor: pointer;
           transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
 
         .lane-chip:hover {
-          border-color: #999;
-        }
-
-        .lane-chip:focus-visible {
-          outline: 2px solid #2196f3;
-          outline-offset: 2px;
+          border-color: var(--border-strong);
+          color: var(--text-2);
         }
 
         .lane-chip.on {
-          color: #333;
-          font-weight: 600;
+          background: var(--surface);
+          border-color: color-mix(in srgb, var(--st) 45%, var(--border));
+          color: var(--text);
+          box-shadow: var(--shadow-sm);
         }
 
-        .lane-chip-needs-feedback.on { background: #fce4ec; border-color: #d81b60; }
-        .lane-chip-backlog.on { background: #e3f2fd; border-color: #1976d2; }
-        .lane-chip-todo.on { background: #fff3e0; border-color: #ef6c00; }
-        .lane-chip-in-progress.on { background: #fff8e1; border-color: #ff8f00; }
-        .lane-chip-done.on { background: #e8f5e9; border-color: #388e3c; }
-        .lane-chip-cancel.on { background: #eeeeee; border-color: #9e9e9e; }
+        .chip-dot {
+          width: 8px;
+          height: 8px;
+          border: 2px solid var(--text-3);
+          border-radius: 50%;
+        }
 
-        .chip-check {
-          display: inline-block;
-          width: 12px;
-          text-align: center;
-          font-size: 11px;
+        .lane-chip.on .chip-dot {
+          border-color: var(--st);
+          background: var(--st);
         }
 
         .chip-count {
-          background: rgba(0, 0, 0, 0.08);
-          border-radius: 10px;
-          padding: 0 6px;
+          min-width: 22px;
+          padding: 0 7px;
+          border-radius: 999px;
+          background: var(--surface-sunken);
+          color: var(--text-2);
           font-size: 11px;
-          line-height: 18px;
+          font-weight: 600;
+          line-height: 19px;
+          text-align: center;
+        }
+
+        .lane-chip.on .chip-count {
+          background: color-mix(in srgb, var(--st) 14%, transparent);
+          color: color-mix(in srgb, var(--st) 70%, var(--text));
         }
 
         .lane-reset {
           padding: 4px 8px;
           border: 0;
           background: none;
-          color: #2196f3;
+          color: var(--accent);
           font: inherit;
           font-size: 13px;
+          font-weight: 550;
           cursor: pointer;
         }
 
@@ -443,107 +419,102 @@ export default function Home() {
         .no-lanes {
           grid-column: 1 / -1;
           margin: 0;
-          padding: 24px;
-          color: #888;
+          padding: 40px 24px;
+          border: 1px dashed var(--border-strong);
+          border-radius: var(--radius-lg);
+          color: var(--text-3);
           text-align: center;
-          background: #f5f5f5;
-          border-radius: 8px;
         }
 
         .swimlanes {
           display: grid;
-          grid-template-columns: repeat(var(--lane-count, 6), minmax(220px, 1fr));
+          grid-template-columns: repeat(var(--lane-count, 6), minmax(230px, 1fr));
           gap: 12px;
           overflow-x: auto;
           align-items: start;
+          padding-bottom: 8px;
         }
 
         .lane {
           min-width: 0;
-          background: #f5f5f5;
-          border-radius: 8px;
+          min-height: 180px;
           padding: 10px;
-          min-height: 200px;
+          border-radius: var(--radius-lg);
+          background: var(--surface-sunken);
         }
 
         .lane-header {
           display: flex;
+          align-items: center;
           justify-content: space-between;
-          font-weight: bold;
-          margin-bottom: 10px;
-          padding-bottom: 8px;
-          border-bottom: 3px solid #ccc;
+          gap: 8px;
+          padding: 4px 6px 12px;
         }
 
-        .lane-needs-feedback .lane-header { border-color: #d81b60; }
-        .lane-backlog .lane-header { border-color: #1976d2; }
-        .lane-todo .lane-header { border-color: #ef6c00; }
-        .lane-in-progress .lane-header { border-color: #ff8f00; }
-        .lane-done .lane-header { border-color: #388e3c; }
-        .lane-cancel .lane-header { border-color: #9e9e9e; }
+        .lane-name {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          color: var(--text);
+          font-size: 13px;
+          font-weight: 650;
+        }
+
+        .lane-dot {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          background: var(--st);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 20%, transparent);
+        }
 
         .lane-count {
-          background: #e0e0e0;
-          border-radius: 10px;
+          min-width: 24px;
           padding: 0 8px;
+          border-radius: 999px;
+          background: color-mix(in srgb, var(--st) 14%, transparent);
+          color: color-mix(in srgb, var(--st) 70%, var(--text));
           font-size: 12px;
-          line-height: 20px;
+          font-weight: 600;
+          line-height: 21px;
+          text-align: center;
         }
 
         .lane-empty {
-          color: #999;
+          margin: 0;
+          padding: 22px 8px;
+          border: 1px dashed var(--border-strong);
+          border-radius: var(--radius);
+          color: var(--text-3);
           font-size: 13px;
           text-align: center;
         }
 
-        .parent-tag, .children-tag {
-          display: block;
-          margin-bottom: 6px;
-          font-size: 11px;
-          color: #555;
-          overflow-wrap: anywhere;
-        }
-
-        .children-tag {
-          font-weight: bold;
-        }
-
-        .category-tag {
-          display: inline-block;
-          background: #f3e5f5;
-          color: #7b1fa2;
-          border-radius: 4px;
-          padding: 2px 6px;
-          font-size: 11px;
-          margin-right: 6px;
-        }
-
-        .owner {
-          font-size: 12px;
-          color: #888;
-          overflow-wrap: anywhere;
-        }
-
-        .project-tag {
-          display: inline-block;
-          background: #e3f2fd;
-          color: #1976d2;
-          border-radius: 4px;
-          padding: 2px 6px;
-          font-size: 11px;
-        }
-        
         .card {
           display: block;
           min-width: 0;
           overflow: hidden;
           overflow-wrap: anywhere;
-          padding: 0; /* globals.css gives .card 20px padding */
-          margin-bottom: 10px;
-          border: 1px solid #ddd;
-          border-radius: 8px;
-          background: white;
-          box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+          margin-bottom: 8px;
+          border: 1px solid var(--border);
+          border-radius: var(--radius);
+          background: var(--surface);
+          box-shadow: var(--shadow-sm);
+          transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .card:last-child {
+          margin-bottom: 0;
+        }
+
+        .card:hover {
+          border-color: var(--border-strong);
+          box-shadow: var(--shadow-md);
+        }
+
+        .card.open {
+          border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+          box-shadow: var(--shadow-md);
         }
 
         .card.flash {
@@ -552,12 +523,8 @@ export default function Home() {
 
         @keyframes cardFlash {
           0% {
-            background: #e3f2fd;
-            box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.55), 0 4px 12px rgba(0, 0, 0, 0.2);
-          }
-          100% {
-            background: white;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            background: var(--accent-soft);
+            box-shadow: 0 0 0 3px var(--accent-ring), var(--shadow-md);
           }
         }
 
@@ -570,10 +537,6 @@ export default function Home() {
           }
         }
 
-        .card.open {
-          border-color: #90caf9;
-        }
-
         .card-title {
           display: flex;
           align-items: flex-start;
@@ -582,26 +545,32 @@ export default function Home() {
           padding: 10px 12px;
           border: 0;
           background: none;
-          color: #333;
+          color: var(--text);
           font: inherit;
-          font-weight: 600;
+          font-size: 14px;
+          font-weight: 550;
+          line-height: 1.4;
           text-align: left;
           cursor: pointer;
         }
 
-        .card-title:hover {
-          background: #fafafa;
-        }
-
         .card-title:focus-visible {
-          outline: 2px solid #2196f3;
+          outline: 2px solid var(--accent);
           outline-offset: -2px;
+          border-radius: var(--radius);
         }
 
         .chevron {
           flex-shrink: 0;
-          color: #888;
-          transition: transform 0.25s ease;
+          color: var(--text-3);
+          font-size: 12px;
+          line-height: 1.65;
+          transition: transform 0.25s ease, color 0.15s;
+        }
+
+        .card-title:hover .chevron,
+        .card.open .chevron {
+          color: var(--accent);
         }
 
         .card.open .chevron {
@@ -638,20 +607,53 @@ export default function Home() {
           transition-delay: 0s;
         }
 
+        .desc {
+          margin: 0;
+          color: var(--text-2);
+          font-size: 13px;
+          line-height: 1.5;
+        }
+
         .tags {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           gap: 6px;
-          margin-top: 8px;
+          margin-top: 10px;
         }
 
-        .tags .parent-tag, .tags .children-tag {
-          margin-bottom: 0;
+        .tags:empty {
+          display: none;
         }
 
-        .tags .category-tag {
-          margin-right: 0;
+        .parent-tag, .children-tag {
+          flex-basis: 100%;
+          color: var(--text-2);
+          font-size: 12px;
+          overflow-wrap: anywhere;
+        }
+
+        .children-tag {
+          font-weight: 600;
+        }
+
+        .category-tag, .project-tag {
+          display: inline-block;
+          padding: 1px 8px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 600;
+          line-height: 1.7;
+        }
+
+        .category-tag {
+          background: color-mix(in srgb, #a855f7 14%, transparent);
+          color: color-mix(in srgb, #a855f7 65%, var(--text));
+        }
+
+        .project-tag {
+          background: var(--accent-soft);
+          color: var(--accent);
         }
 
         .card-foot {
@@ -659,56 +661,30 @@ export default function Home() {
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          margin-top: 10px;
+          margin-top: 12px;
+          padding-top: 10px;
+          border-top: 1px solid var(--border);
+        }
+
+        .owner {
+          color: var(--text-3);
+          font-size: 12px;
+          overflow-wrap: anywhere;
         }
 
         .details-btn {
-          padding: 4px 12px;
-          border: 1px solid #2196f3;
-          border-radius: 4px;
-          background: white;
-          color: #2196f3;
-          font: inherit;
-          font-size: 12px;
-          cursor: pointer;
+          flex-shrink: 0;
+          color: var(--accent);
         }
 
-        .details-btn:hover {
-          background: #2196f3;
-          color: white;
-        }
-
-        .card p {
-          margin: 0;
-          color: #666;
-        }
-        
-        .status {
-          display: inline-block;
-          padding: 4px 8px;
-          border-radius: 4px;
-          font-size: 12px;
-          font-weight: bold;
-        }
-        
-        .status.backlog { background: #e3f2fd; color: #1976d2; }
-        .status.todo { background: #fff3e0; color: #ef6c00; }
-        .status.in-progress { background: #fff8e1; color: #ff8f00; }
-        .status.done { background: #e8f5e9; color: #388e3c; }
-        
         @media (max-width: 768px) {
-          .header-section {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 10px;
-          }
-          
-          .stats {
-            flex-direction: column;
-          }
-          
           .swimlanes {
-            grid-template-columns: repeat(var(--lane-count, 6), 240px);
+            grid-template-columns: repeat(var(--lane-count, 6), 250px);
+          }
+
+          .filter-count {
+            flex-basis: 100%;
+            margin-left: 0;
           }
         }
       `}</style>

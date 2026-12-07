@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Layout from '../_layout';
 import useLiveUpdates from '../../components/useLiveUpdates';
@@ -47,57 +48,46 @@ export default function ProjectDetail() {
           <title>{project.name} - Agent Kanban</title>
         </Head>
 
-        <div className="project-detail">
-          <h1>{project.name}</h1>
-          <p>{project.description}</p>
-          <p><strong>Created:</strong> {new Date(project.createdAt).toLocaleString()}</p>
-          <p><strong>Last Updated:</strong> {new Date(project.updatedAt).toLocaleString()}</p>
-          
-          <div className="project-briefing">
-            <ProjectBriefing project={project} />
-          </div>
+        <p className="crumbs">
+          <Link href="/projects">&larr; Projects</Link>
+        </p>
 
-          <div className="project-actions">
-            <button 
-              onClick={() => router.push('/projects')}
-              className="back-button"
-            >
-              Back to Projects
-            </button>
-          </div>
+        <div className="panel project-detail">
+          <h1>{project.name}</h1>
+          <p className="project-desc">{project.description}</p>
+          <dl className="facts">
+            <dt>Created</dt>
+            <dd>{new Date(project.createdAt).toLocaleString()}</dd>
+            <dt>Last updated</dt>
+            <dd>{new Date(project.updatedAt).toLocaleString()}</dd>
+          </dl>
+        </div>
+
+        <div className="project-briefing">
+          <ProjectBriefing project={project} />
         </div>
 
         <style jsx>{`
-          .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-          }
-          
+
           .project-detail {
-            background: white;
-            padding: 30px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-          }
-          
-          .project-briefing {
-            margin-top: 20px;
+            overflow-wrap: anywhere;
           }
 
-          .back-button {
-            background: #2196F3;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 16px;
-            margin-top: 20px;
+          .project-detail h1 {
+            margin-bottom: 8px;
           }
-          
-          .back-button:hover {
-            background: #1976D2;
+
+          .project-desc {
+            margin: 0 0 18px;
+            color: var(--text-2);
+          }
+
+          .facts {
+            font-size: 14px;
+          }
+
+          .project-briefing {
+            margin-top: 16px;
           }
         `}</style>
       </div>

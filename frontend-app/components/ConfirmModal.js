@@ -31,7 +31,7 @@ export default function ConfirmModal({
 
   return (
     <div className="backdrop" onMouseDown={e => e.target === e.currentTarget && onCancel()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div className="modal confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
         <h2 id="confirm-title">{title}</h2>
         {message && <p className="message">{message}</p>}
         <div className="actions">
@@ -50,68 +50,24 @@ export default function ConfirmModal({
       </div>
 
       <style jsx>{`
-        .backdrop {
-          position: fixed;
-          inset: 0;
-          background: rgba(0, 0, 0, 0.45);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 20px;
-          z-index: 1000;
-        }
 
-        .modal {
-          background: white;
-          border-radius: 8px;
-          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-          padding: 24px;
-          width: 100%;
+        .confirm {
           max-width: 420px;
         }
 
-        .modal h2 {
-          margin: 0 0 12px 0;
-          color: #333;
-          font-size: 20px;
+        .confirm h2 {
+          margin: 0 0 10px;
+          font-size: 19px;
         }
 
         .message {
-          margin: 0 0 24px 0;
-          color: #666;
+          margin: 0;
+          color: var(--text-2);
           overflow-wrap: anywhere;
         }
 
         .actions {
-          display: flex;
           justify-content: flex-end;
-          gap: 10px;
-        }
-
-        .btn {
-          padding: 8px 16px;
-          border: 1px solid #ccc;
-          border-radius: 4px;
-          background: white;
-          cursor: pointer;
-          font: inherit;
-        }
-
-        .btn:disabled {
-          opacity: 0.6;
-          cursor: default;
-        }
-
-        .btn.primary {
-          background: #2196f3;
-          border-color: #2196f3;
-          color: white;
-        }
-
-        .btn.danger {
-          background: #e53935;
-          border-color: #e53935;
-          color: white;
         }
       `}</style>
     </div>
