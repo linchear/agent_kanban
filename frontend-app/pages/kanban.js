@@ -18,6 +18,9 @@ export default function Home() {
   const [expanded, setExpanded] = useState(() => new Set()); // ids of cards that are rolled down
   const [detailsId, setDetailsId] = useState(null);
   const [hiddenLanes, setHiddenLanes] = useState(() => new Set()); // lanes the user switched off
+  const [dragId, setDragId] = useState(null); // id of the card currently being dragged
+  const [dropLane, setDropLane] = useState(null); // lane currently highlighted as the drop target
+  const [moveError, setMoveError] = useState(null); // shown when a drag-and-drop move fails
 
   // Restore the filter choices from the last visit (read after mount to match the server render)
   useEffect(() => {
@@ -98,6 +101,36 @@ export default function Home() {
 
   const live = useLiveUpdates(() => load(true));
 
+  // Lanes a Needs Feedback card can be dropped onto
+  const DROP_TARGETS = ['backlog', 'todo', 'cancel', 'done'];
+
+  // Move a card to another lane. The board updates optimistically so the move is visible
+  // right away; the server's change event confirms it, and a failed request reloads the
+  // true state from the API.
+  const moveCard = useCallback(async (id, status) => {
+    snapshotBoard(); // remember the old layout so the move can be animated
+    setCards(prev => prev.map(c => (c.id === id ? { ...c, status } : c)));
+    try {
+      const res = await fetch(`${API}/cards/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'text/plain' },
+        body: status,
+      });
+      if (!res.ok) throw new Error('bad response');
+      setMoveError(null);
+    } catch (e) {
+      setMoveError(`Could not move card #${id}; the move was not saved. Try again.`);
+      load(true); // put the board back the way the server has it
+    }
+  }, [snapshotBoard, load]);
+
+  // A failed-move message clears itself after a few seconds
+  useEffect(() => {
+    if (!moveError) return undefined;
+    const t = setTimeout(() => setMoveError(null), 6000);
+    return () => clearTimeout(t);
+  }, [moveError]);
+
   // A remembered project may have been deleted since: fall back to "All projects"
   useEffect(() => {
     if (loading || projectFilter === 'all' || projectFilter === 'none') return;
@@ -169,6 +202,9 @@ export default function Home() {
             project={selectedProject}
             board={projectFilter === 'all' ? boardSummary || {} : null}
           />
+          {moveError && (
+            <p className="move-error" role="alert">{moveError}</p>
+          )}
           <div className="lane-toggles" role="group" aria-label="Visible lanes">
             <span className="lane-toggles-label">Lanes</span>
             {LANES.map(lane => {
@@ -201,8 +237,31 @@ export default function Home() {
             )}
             {shownLanes.map(lane => {
               const laneCards = visibleCards.filter(c => laneOf(c) === lane.key);
+              const dropActive = dragId !== null && DROP_TARGETS.includes(lane.key);
+              const dropOver = dropActive && dropLane === lane.key;
               return (
-                <div key={lane.key} className={`lane lane-${lane.key}`} data-lane={lane.key}>
+                <div
+                  key={lane.key}
+                  className={`lane lane-${lane.key} ${dropActive ? 'drop-target' : ''} ${dropOver ? 'drop-over' : ''}`}
+                  data-lane={lane.key}
+                  onDragOver={dropActive ? e => {
+                    e.preventDefault(); // required for the drop to be allowed
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dropLane !== lane.key) setDropLane(lane.key);
+                  } : undefined}
+                  onDragLeave={dropActive ? e => {
+                    // only clear when the pointer really left the lane, not a child of it
+                    if (!e.relatedTarget || !e.currentTarget.contains(e.relatedTarget)) {
+                      if (dropLane === lane.key) setDropLane(null);
+                    }
+                  } : undefined}
+                  onDrop={dropActive ? e => {
+                    e.preventDefault();
+                    setDragId(null);
+                    setDropLane(null);
+                    moveCard(dragId, lane.key);
+                  } : undefined}
+                >
                   <div className="lane-header">
                     <span className="lane-name">
                       <span className="lane-dot" aria-hidden="true" />
@@ -214,12 +273,22 @@ export default function Home() {
                     {laneCards.length === 0 ? (
                       <p className="lane-empty">No cards</p>
                     ) : (
-                      laneCards.map(card => (
+                      laneCards.map(card => {
+                        // Only Needs Feedback cards can be dragged (to another lane)
+                        const draggable = lane.key === 'needs-feedback';
+                        return (
                         <div
                           key={card.id}
-                          className={`card ${expanded.has(card.id) ? 'open' : ''}`}
+                          className={`card ${expanded.has(card.id) ? 'open' : ''} ${draggable ? 'draggable' : ''} ${dragId === card.id ? 'dragging' : ''}`}
                           data-flip-id={card.id}
                           data-flip-group={lane.key}
+                          draggable={draggable}
+                          onDragStart={draggable ? e => {
+                            setDragId(card.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', String(card.id)); // Firefox needs data to start a drag
+                          } : undefined}
+                          onDragEnd={draggable ? () => { setDragId(null); setDropLane(null); } : undefined}
                         >
                           <button
                             type="button"
@@ -263,7 +332,8 @@ export default function Home() {
                             </div>
                           </div>
                         </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -488,6 +558,37 @@ export default function Home() {
           color: var(--text-3);
           font-size: 13px;
           text-align: center;
+        }
+
+        /* Drag and drop: Needs Feedback cards move to another lane */
+        .card.draggable {
+          cursor: grab;
+        }
+
+        .card.draggable:active {
+          cursor: grabbing;
+        }
+
+        .card.dragging {
+          opacity: 0.45;
+        }
+
+        .lane.drop-target {
+          box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+        }
+
+        .lane.drop-over {
+          background: color-mix(in srgb, var(--accent) 7%, var(--surface-sunken));
+          box-shadow: inset 0 0 0 2px var(--accent);
+        }
+
+        .move-error {
+          margin: 0 0 12px;
+          padding: 10px 14px;
+          border-radius: var(--radius);
+          background: var(--danger-soft);
+          color: var(--danger);
+          font-size: 13px;
         }
 
         .card {
