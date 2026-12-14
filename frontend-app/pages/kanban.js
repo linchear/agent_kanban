@@ -8,6 +8,13 @@ import useFlipAnimation from '../components/useFlipAnimation';
 import { excerpt, titleFor } from '../components/markdownText';
 import { API } from '../lib/config';
 
+// Which lanes a card can be dragged to, by the lane it starts in. Lanes not listed here
+// (In Progress, Done, Cancelled) are not draggable: those cards are moved by the agents.
+const DROP_TARGETS = {
+  'needs-feedback': ['backlog', 'todo', 'cancel', 'done'],
+  backlog: ['todo', 'done', 'cancel'],
+};
+
 export default function Home() {
   const [cards, setCards] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -101,9 +108,6 @@ export default function Home() {
 
   const live = useLiveUpdates(() => load(true));
 
-  // Lanes a Needs Feedback card can be dropped onto
-  const DROP_TARGETS = ['backlog', 'todo', 'cancel', 'done'];
-
   // Move a card to another lane. The board updates optimistically so the move is visible
   // right away; the server's change event confirms it, and a failed request reloads the
   // true state from the API.
@@ -150,6 +154,9 @@ export default function Home() {
   // Descriptions are markdown: the short views show them as plain text (the details modal renders them)
   const titleOf = titleFor;
   const laneOf = card => (LANES.some(l => l.key === card.status) ? card.status : 'backlog');
+  // The lane the card being dragged started in, which decides the lanes it can be dropped on
+  const draggedCard = dragId !== null ? cards.find(c => c.id === dragId) : null;
+  const dropTargets = draggedCard ? DROP_TARGETS[laneOf(draggedCard)] || [] : [];
   const visibleCards = cards.filter(card =>
     projectFilter === 'all' ? true
       : projectFilter === 'none' ? !card.projectId
@@ -237,7 +244,7 @@ export default function Home() {
             )}
             {shownLanes.map(lane => {
               const laneCards = visibleCards.filter(c => laneOf(c) === lane.key);
-              const dropActive = dragId !== null && DROP_TARGETS.includes(lane.key);
+              const dropActive = dragId !== null && dropTargets.includes(lane.key);
               const dropOver = dropActive && dropLane === lane.key;
               return (
                 <div
@@ -274,8 +281,8 @@ export default function Home() {
                       <p className="lane-empty">No cards</p>
                     ) : (
                       laneCards.map(card => {
-                        // Only Needs Feedback cards can be dragged (to another lane)
-                        const draggable = lane.key === 'needs-feedback';
+                        // Needs Feedback and Backlog cards can be dragged to the lanes in DROP_TARGETS
+                        const draggable = Boolean(DROP_TARGETS[lane.key]);
                         return (
                         <div
                           key={card.id}
@@ -560,7 +567,7 @@ export default function Home() {
           text-align: center;
         }
 
-        /* Drag and drop: Needs Feedback cards move to another lane */
+        /* Drag and drop: Needs Feedback and Backlog cards move to another lane */
         .card.draggable {
           cursor: grab;
         }
