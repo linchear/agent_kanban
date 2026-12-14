@@ -3,6 +3,23 @@
 ## Overview
 This is a Spring Boot + Next.js based Kanban board system that supports project-based task management with special consideration for agent integration.
 
+## Screenshots
+
+The screenshots use made-up demo data.
+
+**Board, light and dark.** Each project shows an agent-written Summary and Suggested Priorities above the lanes.
+
+![Board in light mode](docs/screenshots/board-light.png)
+![Board in dark mode](docs/screenshots/board-dark.png)
+
+**A card in the Needs Feedback lane**, with the agent's question for a human:
+
+![Card waiting for feedback](docs/screenshots/card-needs-feedback.png)
+
+**Projects:**
+
+![Projects](docs/screenshots/projects.png)
+
 ## Project Structure
 - **Backend**: Spring Boot application with H2 database
 - **Frontend**: Next.js React application
