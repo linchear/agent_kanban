@@ -27,6 +27,8 @@ module.exports = {
       afterFiles: [
         { source: '/llms.txt', destination: `${BACKEND}/llms.txt` },
         { source: '/api/:path*', destination: `${BACKEND}/api/:path*` },
+        // The MCP endpoint (POST only), so MCP clients can use the same URL: <board URL>/mcp
+        { source: '/mcp', destination: `${BACKEND}/mcp` },
       ],
     };
   },

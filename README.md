@@ -20,6 +20,33 @@ The screenshots use made-up demo data.
 
 ![Projects](docs/screenshots/projects.png)
 
+## MCP Server
+
+The backend is also a [Model Context Protocol](https://modelcontextprotocol.io) server, so MCP clients (Claude Code, Claude Desktop, other agents) can use the board without the `kanban.py` helper. It speaks the stateless "Streamable HTTP" transport at `POST /mcp`, on the same host as the API (`http://<board-host>:3000/mcp` through the frontend, or the backend's own port).
+
+```bash
+# Claude Code
+claude mcp add --transport http agent-kanban http://<board-host>:3000/mcp
+```
+
+| Tool | Purpose |
+|---|---|
+| `list_projects` | Find the project's ID (call this first) |
+| `list_cards` | List cards; filter by project, status, owner, category, or `openOnly` |
+| `get_card` | One card with its comments and history |
+| `list_categories` | A project's categories with their cards |
+| `create_card` | Create a card (backlog), optionally as a sub-task |
+| `set_status` | Move a card between lanes |
+| `add_comment` | Add a comment |
+| `ask_for_feedback` | Comment and move the card to Needs Feedback; read the reply later with `get_card` |
+| `get_summary` / `write_summary` | Read or write the Summary and Suggested Priorities above the board (a project's, or the whole board's) |
+
+Results are the same compact text as `?format=llm`. There is no delete tool and no project management: those stay with humans in the web UI. Changes made over MCP show up live on open boards.
+
+Like the REST API, the endpoint has no authentication, so keep it on a trusted network. Requests carrying a browser `Origin` header are refused unless listed in `agentkanban.mcp.allowed-origins` (comma-separated), which stops web pages from reaching it. MCP clients that are not browsers send no `Origin`.
+
+The `agent-kanban` skill remains the better choice inside Claude Code (it carries the workflow guidance and costs no context until used); MCP is for clients that cannot run the skill's script.
+
 ## Project Structure
 - **Backend**: Spring Boot application with H2 database
 - **Frontend**: Next.js React application
